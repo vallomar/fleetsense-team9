@@ -1,0 +1,58 @@
+"""FleetSense Team No 9 dashboard. Run: streamlit run dashboard/app.py"""
+import sys
+from pathlib import Path
+import pandas as pd
+import streamlit as st
+
+sys.path.insert(0, str(Path(__file__).parent))
+import data
+
+st.set_page_config(page_title="FleetSense, Team 9", layout="wide")
+st.title("FleetSense: NYC yellow-taxi demand and revenue (2025)")
+st.warning(
+    "Accepted records only: 35,759,618 of 48,722,602 source rows (26.6% quarantined, mostly missing money fields). "
+    "This is not total city demand. Booking channel is unknown for every TLC record, so hospital vs street-hail "
+    "counts cannot be reported from this data; the unknown column below is the whole total."
+)
+
+z = data.zone_table()
+months = data.load("by_month")
+hours = data.hourly_profile()
+
+with st.sidebar:
+    st.header("Filters")
+    all_months = sorted(months["month"].tolist())
+    start, end = st.select_slider("Month range (calendar 2025)", options=all_months, value=(all_months[0], all_months[-1]))
+    options = {f"{r.zone} ({r.zone_id})": int(r.zone_id) for r in z.sort_values("zone").itertuples()}
+    chosen = st.multiselect("Pickup zones (empty = all)", list(options))
+    metric = st.selectbox("Rank zones by", ["trips", "revenue_with_charges", "revenue_without_charges", "charges"])
+    top = st.slider("Rows", 5, 50, 20)
+    st.caption("Zone and month filters apply to the tables they sit next to. A zone x month cross filter needs trip-level data, which is not committed.")
+
+ids = [options[c] for c in chosen]
+zf = data.filter_zones(z, ids)
+
+st.subheader("Revenue view (CR-1): with vs without tolls and surcharges")
+c1, c2, c3, c4 = st.columns(4)
+c1.metric("Accepted trips", f"{int(zf['trips'].sum()):,}")
+c2.metric("Revenue with charges", f"${zf['revenue_with_charges'].sum():,.2f}")
+c3.metric("Revenue without charges", f"${zf['revenue_without_charges'].sum():,.2f}")
+c4.metric("Tolls and surcharges", f"${zf['charges'].sum():,.2f}")
+st.caption("Passenger charges incl. recorded tips and tax; cash tips are absent. Not net operator revenue. "
+           "Charges = tolls + extra + improvement + congestion + airport + CBD fee; mta_tax stays in.")
+
+st.subheader("Zone ranked table")
+st.dataframe(data.rank_zones(zf, by=metric, top=top), width="stretch", hide_index=True)
+st.caption("Split check, booked + street + unknown = trips in every zone: "
+           + ("passes" if data.channel_split_ok(z) else "FAILS")
+           + ". CR-1 identity (with - without = charges): " + ("passes." if data.cr1_ok(z) else "FAILS."))
+
+st.subheader("Hourly demand profile")
+st.bar_chart(hours.set_index("hour")["avg_trips_per_day"])
+st.caption("Average accepted trips per calendar day by pickup hour, all zones, full year.")
+
+st.subheader("Monthly view")
+mf = data.month_range(months, start, end)
+st.line_chart(mf.set_index("month")[["revenue_with_charges", "revenue_without_charges"]])
+st.dataframe(mf[["month", "trips", "revenue_with_charges", "revenue_without_charges", "charges"]],
+             width="stretch", hide_index=True)
