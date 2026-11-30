@@ -41,6 +41,10 @@ c4.metric("Tolls and surcharges", f"${zf['charges'].sum():,.2f}")
 st.caption("Passenger charges incl. recorded tips and tax; cash tips are absent. Not net operator revenue. "
            "Charges = tolls + extra + improvement + congestion + airport + CBD fee; mta_tax stays in.")
 
+m1, m2 = st.columns(2)
+m1.metric("Share of trips in the 10 busiest zones", f"{data.zone_concentration(z, 10):.1%}")
+m2.metric("Busiest pickup hours", ", ".join(f"{h}:00" for h in data.peak_hours(hours, 3)))
+
 st.subheader("Zone ranked table")
 st.dataframe(data.rank_zones(zf, by=metric, top=top), width="stretch", hide_index=True)
 st.caption("Split check, booked + street + unknown = trips in every zone: "
