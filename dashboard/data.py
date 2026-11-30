@@ -54,3 +54,26 @@ def month_range(m, start, end):
 def hourly_profile(reports=REPORTS):
     """Average accepted trips per calendar day by pickup hour (all zones, full year)."""
     return load("hour_chart_data", reports).rename(columns={"bucket": "hour", "trips": "avg_trips_per_day"})
+
+
+def zone_concentration(z, top=10):
+    """Share of accepted trips that start in the `top` busiest pickup zones (0 to 1)."""
+    total = z["trips"].sum()
+    if total == 0:
+        return 0.0
+    return float(z.nlargest(top, "trips")["trips"].sum() / total)
+
+
+def revenue_per_trip(z):
+    """Zone table with revenue_per_trip (with charges) and share_of_trips. Zones with no trips get 0."""
+    out = z.copy()
+    trips = out["trips"].where(out["trips"] > 0)
+    out["revenue_per_trip"] = (out["revenue_with_charges"] / trips).fillna(0.0).round(2)
+    total = out["trips"].sum()
+    out["share_of_trips"] = (out["trips"] / total).round(6) if total else 0.0
+    return out
+
+
+def peak_hours(hours, n=3):
+    """The n busiest pickup hours as a list of hour numbers, busiest first."""
+    return [int(h) for h in hours.nlargest(n, "avg_trips_per_day")["hour"]]
