@@ -33,3 +33,26 @@ def test_month_range_and_hours():
     m = data.load("by_month")
     assert len(data.month_range(m, "2025-03", "2025-05")) == 3
     assert len(data.hourly_profile()) == 24
+
+
+def test_zone_concentration():
+    z = data.zone_table()
+    top10 = data.zone_concentration(z, 10)
+    assert 0.40 < top10 < 0.41  # published: top 10 zones carry 40.4% of accepted trips
+    assert data.zone_concentration(z, len(z)) == 1.0
+    assert data.zone_concentration(z.iloc[0:0], 10) == 0.0
+
+
+def test_revenue_per_trip_and_share():
+    z = data.revenue_per_trip(data.zone_table())
+    assert abs(z["share_of_trips"].sum() - 1.0) < 1e-3
+    assert (z["revenue_per_trip"] >= 0).all()
+    jfk = z[z["zone_id"] == 132].iloc[0]
+    assert jfk["revenue_per_trip"] > 70  # airport trips are far above the city average of about $30
+
+
+def test_peak_hours():
+    hours = data.hourly_profile()
+    peaks = data.peak_hours(hours, 3)
+    assert peaks[0] == 18  # busiest hour in analysis_summary.json
+    assert len(peaks) == 3 and len(set(peaks)) == 3
