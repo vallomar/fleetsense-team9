@@ -56,3 +56,16 @@ def test_peak_hours():
     peaks = data.peak_hours(hours, 3)
     assert peaks[0] == 18  # busiest hour in analysis_summary.json
     assert len(peaks) == 3 and len(set(peaks)) == 3
+
+
+def test_weekday_profile():
+    w = data.weekday_profile()
+    assert list(w["weekday"]) == ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    assert int(w["trips"].sum()) == 35_759_618
+    assert abs(w["share_of_trips"].sum() - 1) < 1e-4
+
+
+def test_busiest_weekday():
+    w = data.weekday_profile()
+    assert data.busiest_weekday(w) == "Thu"
+    assert data.busiest_weekday(w.assign(trips=[1, 9, 2, 3, 4, 5, 6])) == "Tue"
