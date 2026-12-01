@@ -55,6 +55,11 @@ st.subheader("Hourly demand profile")
 st.bar_chart(hours.set_index("hour")["avg_trips_per_day"])
 st.caption("Average accepted trips per calendar day by pickup hour, all zones, full year.")
 
+st.subheader("Weekday profile")
+wk = data.weekday_profile()
+st.caption(f"Busiest weekday: {data.busiest_weekday(wk)}. Accepted trips by pickup weekday.")
+st.bar_chart(wk.set_index("weekday")["trips"])
+
 st.subheader("Monthly view")
 mf = data.month_range(months, start, end)
 st.line_chart(mf.set_index("month")[["revenue_with_charges", "revenue_without_charges"]])
