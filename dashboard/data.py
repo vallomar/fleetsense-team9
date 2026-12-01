@@ -77,3 +77,21 @@ def revenue_per_trip(z):
 def peak_hours(hours, n=3):
     """The n busiest pickup hours as a list of hour numbers, busiest first."""
     return [int(h) for h in hours.nlargest(n, "avg_trips_per_day")["hour"]]
+
+
+WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+
+
+def weekday_profile(reports=REPORTS):
+    """Accepted trips by pickup weekday (ISO 1=Mon..7=Sun) with name, share of trips and average fare."""
+    w = load("by_weekday", reports)[["iso_weekday", "trips", "average_metered_fare"]].copy()
+    w = w.sort_values("iso_weekday").reset_index(drop=True)
+    w["weekday"] = w["iso_weekday"].map(lambda i: WEEKDAYS[int(i) - 1])
+    total = w["trips"].sum()
+    w["share_of_trips"] = (w["trips"] / total).round(6) if total else 0.0
+    return w[["iso_weekday", "weekday", "trips", "share_of_trips", "average_metered_fare"]]
+
+
+def busiest_weekday(w):
+    """Name of the weekday with the most accepted trips."""
+    return str(w.loc[w["trips"].idxmax(), "weekday"])
