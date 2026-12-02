@@ -95,3 +95,21 @@ def weekday_profile(reports=REPORTS):
 def busiest_weekday(w):
     """Name of the weekday with the most accepted trips."""
     return str(w.loc[w["trips"].idxmax(), "weekday"])
+
+
+def month_over_month(months):
+    """Month table with percent change in trips and revenue_with_charges against the previous month.
+    The first month has no previous month, so its change is NaN."""
+    m = months.sort_values("month")[["month", "trips", "revenue_with_charges"]].reset_index(drop=True)
+    m["trips_change_pct"] = (m["trips"].pct_change() * 100).round(1)
+    m["revenue_change_pct"] = (m["revenue_with_charges"].pct_change() * 100).round(1)
+    return m
+
+
+def biggest_trip_swing(mom):
+    """(month, change in percent) of the largest absolute month-over-month change in trips."""
+    valid = mom.dropna(subset=["trips_change_pct"])
+    if valid.empty:
+        return None
+    row = valid.loc[valid["trips_change_pct"].abs().idxmax()]
+    return str(row["month"]), float(row["trips_change_pct"])
