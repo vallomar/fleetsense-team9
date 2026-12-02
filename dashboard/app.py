@@ -1,4 +1,5 @@
 """FleetSense Team No 9 dashboard. Run: streamlit run dashboard/app.py"""
+import importlib
 import sys
 from pathlib import Path
 import pandas as pd
@@ -6,6 +7,7 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).parent))
 import data
+importlib.reload(data)  # pick up data.py changes when Streamlit keeps the old module cached
 
 st.set_page_config(page_title="FleetSense, Team 9", layout="wide")
 st.title("FleetSense: NYC yellow-taxi demand and revenue (2025)")
@@ -59,6 +61,13 @@ st.subheader("Weekday profile")
 wk = data.weekday_profile()
 st.caption(f"Busiest weekday: {data.busiest_weekday(wk)}. Accepted trips by pickup weekday.")
 st.bar_chart(wk.set_index("weekday")["trips"])
+
+st.subheader("Month-over-month change")
+mom = data.month_over_month(months)
+swing = data.biggest_trip_swing(mom)
+if swing:
+    st.caption(f"Largest swing in accepted trips: {swing[0]} ({swing[1]:+.1f}% vs the month before).")
+st.dataframe(mom, width="stretch", hide_index=True)
 
 st.subheader("Monthly view")
 mf = data.month_range(months, start, end)
