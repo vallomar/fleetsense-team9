@@ -69,3 +69,20 @@ def test_busiest_weekday():
     w = data.weekday_profile()
     assert data.busiest_weekday(w) == "Thu"
     assert data.busiest_weekday(w.assign(trips=[1, 9, 2, 3, 4, 5, 6])) == "Tue"
+
+
+def test_month_over_month():
+    mom = data.month_over_month(data.load("by_month"))
+    assert len(mom) == 12
+    assert pd.isna(mom.loc[0, "trips_change_pct"])
+    feb = mom[mom["month"] == "2025-02"].iloc[0]
+    assert feb["trips_change_pct"] == round((2710404 / 2873591 - 1) * 100, 1)
+
+
+def test_biggest_trip_swing():
+    mom = data.month_over_month(pd.DataFrame({
+        "month": ["2025-01", "2025-02", "2025-03"],
+        "trips": [100, 150, 140],
+        "revenue_with_charges": [1.0, 2.0, 2.0]}))
+    assert data.biggest_trip_swing(mom) == ("2025-02", 50.0)
+    assert data.biggest_trip_swing(mom.head(1)) is None
