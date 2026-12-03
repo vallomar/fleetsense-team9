@@ -113,3 +113,21 @@ def biggest_trip_swing(mom):
         return None
     row = valid.loc[valid["trips_change_pct"].abs().idxmax()]
     return str(row["month"]), float(row["trips_change_pct"])
+
+
+def quarantine_by_month(reports=REPORTS):
+    """Quarantine rate per source file (one file per month) from quality_counts.csv.
+    Returns month (YYYY-MM), rows_in, rows_loaded, rows_quarantined and quarantine_pct."""
+    q = load("quality_counts", reports).copy()
+    q["month"] = q["file"].str.extract(r"(\d{4}-\d{2})", expand=False)
+    q = q.dropna(subset=["month"]).sort_values("month").reset_index(drop=True)
+    q["quarantine_pct"] = (q["rows_quarantined"] / q["rows_in"] * 100).round(1)
+    return q[["month", "rows_in", "rows_loaded", "rows_quarantined", "quarantine_pct"]]
+
+
+def worst_quarantine_month(qm):
+    """(month, percent) of the month with the highest quarantine rate, or None if the table is empty."""
+    if qm.empty:
+        return None
+    row = qm.loc[qm["quarantine_pct"].idxmax()]
+    return str(row["month"]), float(row["quarantine_pct"])
