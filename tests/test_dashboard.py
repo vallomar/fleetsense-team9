@@ -86,3 +86,18 @@ def test_biggest_trip_swing():
         "revenue_with_charges": [1.0, 2.0, 2.0]}))
     assert data.biggest_trip_swing(mom) == ("2025-02", 50.0)
     assert data.biggest_trip_swing(mom.head(1)) is None
+
+
+def test_quarantine_by_month():
+    qm = data.quarantine_by_month()
+    assert len(qm) == 12
+    assert list(qm["month"]) == sorted(qm["month"])
+    assert (qm["rows_in"] == qm["rows_loaded"] + qm["rows_quarantined"]).all()
+    jan = qm.iloc[0]
+    assert jan["quarantine_pct"] == round(601635 / 3475226 * 100, 1)
+
+
+def test_worst_quarantine_month():
+    qm = pd.DataFrame({"month": ["2025-01", "2025-02"], "quarantine_pct": [10.0, 32.5]})
+    assert data.worst_quarantine_month(qm) == ("2025-02", 32.5)
+    assert data.worst_quarantine_month(qm.head(0)) is None
