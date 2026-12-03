@@ -69,6 +69,14 @@ if swing:
     st.caption(f"Largest swing in accepted trips: {swing[0]} ({swing[1]:+.1f}% vs the month before).")
 st.dataframe(mom, width="stretch", hide_index=True)
 
+st.subheader("Quarantine by month")
+qm = data.quarantine_by_month()
+worst = data.worst_quarantine_month(qm)
+if worst:
+    st.caption(f"Highest share of source rows quarantined: {worst[0]} ({worst[1]:.1f}%).")
+st.bar_chart(qm.set_index("month")["quarantine_pct"])
+st.dataframe(qm, width="stretch", hide_index=True)
+
 st.subheader("Monthly view")
 mf = data.month_range(months, start, end)
 st.line_chart(mf.set_index("month")[["revenue_with_charges", "revenue_without_charges"]])
