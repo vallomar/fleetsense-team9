@@ -77,6 +77,15 @@ if worst:
 st.bar_chart(qm.set_index("month")["quarantine_pct"])
 st.dataframe(qm, width="stretch", hide_index=True)
 
+st.subheader("Why records were quarantined")
+qr = data.quarantine_reasons()
+top = data.top_quarantine_reason(qr)
+if top:
+    st.caption(f"Most common reason: {top[0]} ({top[1] * 100:.1f}% of quarantined records). "
+               "A record with two reasons counts under each, so shares add up to more than 100%.")
+st.bar_chart(qr.set_index("reason")["records"])
+st.dataframe(qr, width="stretch", hide_index=True)
+
 st.subheader("Monthly view")
 mf = data.month_range(months, start, end)
 st.line_chart(mf.set_index("month")[["revenue_with_charges", "revenue_without_charges"]])
