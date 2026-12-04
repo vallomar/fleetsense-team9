@@ -101,3 +101,19 @@ def test_worst_quarantine_month():
     qm = pd.DataFrame({"month": ["2025-01", "2025-02"], "quarantine_pct": [10.0, 32.5]})
     assert data.worst_quarantine_month(qm) == ("2025-02", 32.5)
     assert data.worst_quarantine_month(qm.head(0)) is None
+
+
+def test_quarantine_reasons_splits_combined_codes():
+    qr = data.quarantine_reasons()
+    by = dict(zip(qr["reason"], qr["records"]))
+    assert by["MISSING_OR_NONFINITE_MONEY"] == 9560302 + 2049352 + 2055 + 185
+    assert by["NEGATIVE_AMOUNT_REVIEW"] == 2049352 + 806460 + 185 + 44 + 2
+    assert by["OUTSIDE_SOURCE_MONTH"] == 212 + 2
+    assert qr.iloc[0]["reason"] == "MISSING_OR_NONFINITE_MONEY"
+    assert list(qr["records"]) == sorted(qr["records"], reverse=True)
+
+
+def test_top_quarantine_reason():
+    qr = pd.DataFrame({"reason": ["A", "B"], "records": [5, 20], "share_of_quarantined": [0.2, 0.8]})
+    assert data.top_quarantine_reason(qr) == ("B", 0.8)
+    assert data.top_quarantine_reason(qr.head(0)) is None
