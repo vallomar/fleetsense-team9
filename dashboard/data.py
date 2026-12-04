@@ -131,3 +131,26 @@ def worst_quarantine_month(qm):
         return None
     row = qm.loc[qm["quarantine_pct"].idxmax()]
     return str(row["month"]), float(row["quarantine_pct"])
+
+
+def quarantine_reasons(reports=REPORTS):
+    """Quarantined records per single reason. The CSV holds combined codes joined by '|', and a record
+    with two reasons counts once under each, so the per-reason counts add up to more than the total.
+    Returns reason, records and share_of_quarantined, sorted by records (largest first)."""
+    r = load("quarantine_reasons", reports)
+    total = r["records"].sum()
+    rows = {}
+    for code, n in zip(r["reason_code"], r["records"]):
+        for reason in str(code).split("|"):
+            rows[reason] = rows.get(reason, 0) + int(n)
+    out = pd.DataFrame({"reason": list(rows), "records": list(rows.values())})
+    out["share_of_quarantined"] = (out["records"] / total).round(4) if total else 0.0
+    return out.sort_values("records", ascending=False).reset_index(drop=True)
+
+
+def top_quarantine_reason(qr):
+    """(reason, share of quarantined records) for the most common single reason, or None if empty."""
+    if qr.empty:
+        return None
+    row = qr.loc[qr["records"].idxmax()]
+    return str(row["reason"]), float(row["share_of_quarantined"])
