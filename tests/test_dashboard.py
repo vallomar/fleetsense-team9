@@ -117,3 +117,23 @@ def test_top_quarantine_reason():
     qr = pd.DataFrame({"reason": ["A", "B"], "records": [5, 20], "share_of_quarantined": [0.2, 0.8]})
     assert data.top_quarantine_reason(qr) == ("B", 0.8)
     assert data.top_quarantine_reason(qr.head(0)) is None
+
+
+def test_zones_to_csv_adds_share_and_round_trips():
+    import io
+    z = data.zone_table()
+    total = int(z["trips"].sum())
+    r = data.rank_zones(z, top=5)
+    back = pd.read_csv(io.StringIO(data.zones_to_csv(r, total)))
+    assert len(back) == 5
+    assert list(back["rank"]) == [1, 2, 3, 4, 5]
+    assert back.iloc[0]["zone_id"] == 132
+    assert abs(back.iloc[0]["share_of_all_trips_pct"] - 1911208 / total * 100) < 0.01
+
+
+def test_zones_to_csv_without_total_and_empty():
+    z = data.zone_table()
+    plain = data.zones_to_csv(data.rank_zones(z, top=3))
+    assert "share_of_all_trips_pct" not in plain.splitlines()[0]
+    empty = data.zones_to_csv(data.rank_zones(z, top=3).iloc[0:0], 100)
+    assert len(empty.strip().splitlines()) == 1
