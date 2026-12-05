@@ -48,7 +48,10 @@ m1.metric("Share of trips in the 10 busiest zones", f"{data.zone_concentration(z
 m2.metric("Busiest pickup hours", ", ".join(f"{h}:00" for h in data.peak_hours(hours, 3)))
 
 st.subheader("Zone ranked table")
-st.dataframe(data.rank_zones(zf, by=metric, top=top), width="stretch", hide_index=True)
+ranked = data.rank_zones(zf, by=metric, top=top)
+st.dataframe(ranked, width="stretch", hide_index=True)
+st.download_button("Download this table as CSV", data.zones_to_csv(ranked, int(z["trips"].sum())),
+                   file_name="fleetsense_zone_ranking.csv", mime="text/csv")
 st.caption("Split check, booked + street + unknown = trips in every zone: "
            + ("passes" if data.channel_split_ok(z) else "FAILS")
            + ". CR-1 identity (with - without = charges): " + ("passes." if data.cr1_ok(z) else "FAILS."))
