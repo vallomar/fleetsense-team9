@@ -154,3 +154,13 @@ def top_quarantine_reason(qr):
         return None
     row = qr.loc[qr["records"].idxmax()]
     return str(row["reason"]), float(row["share_of_quarantined"])
+
+
+def zones_to_csv(ranked, total_trips=None):
+    """CSV text of a ranked zone table for download. When total_trips is given and the table has a
+    'trips' column, a share_of_all_trips_pct column is added (percent of ALL accepted trips, not of
+    the rows shown). Returns a header-only CSV for an empty table."""
+    out = ranked.copy()
+    if total_trips and "trips" in out.columns:
+        out["share_of_all_trips_pct"] = (out["trips"] / total_trips * 100).round(2)
+    return out.to_csv(index=False)
