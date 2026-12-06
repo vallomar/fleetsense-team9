@@ -79,6 +79,22 @@ def peak_hours(hours, n=3):
     return [int(h) for h in hours.nlargest(n, "avg_trips_per_day")["hour"]]
 
 
+def hours_covering_share(hours, share=0.5):
+    """Fewest busiest pickup hours whose trips add up to at least `share` of all trips (0 to 1).
+
+    Returns a list of hour numbers, busiest first. Empty when there are no trips.
+    """
+    if not 0 < share <= 1:
+        raise ValueError("share must be in (0, 1]")
+    total = hours["avg_trips_per_day"].sum()
+    if total <= 0:
+        return []
+    ordered = hours.sort_values("avg_trips_per_day", ascending=False)
+    running = ordered["avg_trips_per_day"].cumsum() / total
+    n = int((running < share - 1e-12).sum()) + 1
+    return [int(h) for h in ordered["hour"].head(n)]
+
+
 WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
 
