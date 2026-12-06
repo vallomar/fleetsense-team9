@@ -137,3 +137,26 @@ def test_zones_to_csv_without_total_and_empty():
     assert "share_of_all_trips_pct" not in plain.splitlines()[0]
     empty = data.zones_to_csv(data.rank_zones(z, top=3).iloc[0:0], 100)
     assert len(empty.strip().splitlines()) == 1
+
+
+def test_hours_covering_share_small_case():
+    h = pd.DataFrame({"hour": [0, 1, 2, 3], "avg_trips_per_day": [10, 40, 30, 20]})
+    assert data.hours_covering_share(h, 0.4) == [1]
+    assert data.hours_covering_share(h, 0.5) == [1, 2]
+    assert data.hours_covering_share(h, 0.7) == [1, 2]
+    assert data.hours_covering_share(h, 1.0) == [1, 2, 3, 0]
+    assert data.hours_covering_share(h.assign(avg_trips_per_day=0)) == []
+
+
+def test_hours_covering_share_rejects_bad_share_and_real_data():
+    import pytest
+    h = data.hourly_profile()
+    with pytest.raises(ValueError):
+        data.hours_covering_share(h, 0)
+    with pytest.raises(ValueError):
+        data.hours_covering_share(h, 1.5)
+    half = data.hours_covering_share(h, 0.5)
+    assert half[0] == 18
+    got = h.set_index("hour").loc[half, "avg_trips_per_day"].sum() / h["avg_trips_per_day"].sum()
+    assert got >= 0.5
+    assert len(half) < 24
