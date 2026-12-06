@@ -58,7 +58,9 @@ st.caption("Split check, booked + street + unknown = trips in every zone: "
 
 st.subheader("Hourly demand profile")
 st.bar_chart(hours.set_index("hour")["avg_trips_per_day"])
-st.caption("Average accepted trips per calendar day by pickup hour, all zones, full year.")
+half = data.hours_covering_share(hours, 0.5)
+st.caption("Average accepted trips per calendar day by pickup hour, all zones, full year. "
+           f"{len(half)} busiest hours ({', '.join(f'{h}:00' for h in sorted(half))}) carry half of all trips.")
 
 st.subheader("Weekday profile")
 wk = data.weekday_profile()
@@ -82,9 +84,9 @@ st.dataframe(qm, width="stretch", hide_index=True)
 
 st.subheader("Why records were quarantined")
 qr = data.quarantine_reasons()
-top = data.top_quarantine_reason(qr)
-if top:
-    st.caption(f"Most common reason: {top[0]} ({top[1] * 100:.1f}% of quarantined records). "
+top_reason = data.top_quarantine_reason(qr)
+if top_reason:
+    st.caption(f"Most common reason: {top_reason[0]} ({top_reason[1] * 100:.1f}% of quarantined records). "
                "A record with two reasons counts under each, so shares add up to more than 100%.")
 st.bar_chart(qr.set_index("reason")["records"])
 st.dataframe(qr, width="stretch", hide_index=True)
