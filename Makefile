@@ -1,19 +1,25 @@
-.PHONY: all ingest validate analysis lint test
+.DEFAULT_GOAL := help
+.PHONY: help all ingest validate analysis lint test lock
 
-# One entry point: rebuild warehouse, check, and produce results from raw data.
-all: ingest lint test analysis
+help: ## Show this list of commands
+	@grep -E '^[a-z-]+:.*## ' Makefile | sed -E 's/:.*## /\t/'
 
-ingest:
+all: ingest lint test analysis ## One entry point: rebuild warehouse, check, and produce results from raw data
+
+ingest: ## Download source data and load the warehouse
 	python download_data.py
 	python run.py
 
-lint:
+lint: ## Run ruff
 	ruff check .
 
-test:
+test: ## Run pytest
 	python -m pytest -q
 
-validate: test
+validate: test ## Alias for test
 
-analysis:
+analysis: ## Build charts and reports
 	python analyse.py
+
+lock: ## Regenerate requirements.lock from requirements*.txt
+	uv pip compile requirements.txt requirements-dev.txt --python-version 3.11 --generate-hashes -o requirements.lock
