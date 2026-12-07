@@ -1,0 +1,9 @@
+# Lint rules: real errors only (syntax errors, undefined names, etc.).
+# Unused-import checks (F401) are off for now; Phase 1 code has 4 unused imports to clean up later.
+line-length = 100
+target-version = "py311"
+extend-exclude = ["existing_ingestion_reference.py"]
+
+[lint]
+select = ["E9", "F"]
+ignore = ["F401"]
