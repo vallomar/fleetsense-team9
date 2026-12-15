@@ -55,3 +55,35 @@ def test_missing_column_blocks_features(tmp_path):
     write_batch(tmp_path, omit_fare=True)
     with pytest.raises(QualityError, match='missing required columns.*fare_amount'):
         validate_then(lambda _: pytest.fail('features ran'), root=tmp_path)
+
+
+def test_hourly_entrypoint_never_writes_features_for_rejected_input(tmp_path):
+    from phase2.hourly_pipeline import build_hourly
+
+    write_batch(tmp_path, bad=True)
+    output = tmp_path / 'hourly_features.parquet'
+    with pytest.raises(QualityError, match='Batch blocked'):
+        build_hourly(tmp_path, output)
+    assert not output.exists()
+    assert (tmp_path / 'data/phase2/quality.duckdb').exists()
+
+
+def test_hourly_entrypoint_writes_exact_past_lag_only(tmp_path):
+    from phase2.hourly_pipeline import build_hourly
+
+    write_batch(tmp_path)
+    raw = tmp_path / 'data/raw/yellow_tripdata_2025-01.parquet'
+    with duckdb.connect() as con:
+        con.execute('CREATE TABLE fixture AS SELECT * FROM read_parquet(?)', [str(raw)])
+        con.execute('''INSERT INTO fixture VALUES
+          ('2025-01-01 12:11', '2025-01-01 12:12', 1, 2, 1.5, 10, 12),
+          ('2025-01-01 13:01', '2025-01-01 13:02', 1, 2, 1.5, 10, 12),
+          ('2025-01-01 15:01', '2025-01-01 15:02', 1, 2, 1.5, 10, 12),
+          ('2025-01-01 13:01', '2025-01-01 13:02', 2, 1, 1.5, 10, 12)''')
+        con.execute('COPY fixture TO ? (FORMAT PARQUET)', [str(raw)])
+    output = build_hourly(tmp_path, tmp_path / 'hourly_features.parquet')
+    with duckdb.connect() as con:
+        assert con.execute('''SELECT zone_id, hour_of_day, lag_1h
+          FROM read_parquet(?) ORDER BY zone_id, hour_of_day''', [str(output)]).fetchall() == [
+            (1, 12, None), (1, 13, 2), (1, 15, None), (2, 13, None)
+        ]
