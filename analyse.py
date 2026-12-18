@@ -1,6 +1,6 @@
 """Build six evidence charts from full 2025 TLC aggregates, never sampled."""
 import pathlib, json
-import duckdb, pandas as pd
+import duckdb
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt

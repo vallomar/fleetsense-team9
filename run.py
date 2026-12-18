@@ -1,5 +1,5 @@
 """Incremental, audited TLC warehouse and Week 3 outputs. Run: python run.py."""
-import argparse, json, hashlib, pathlib, datetime
+import json, hashlib, pathlib, datetime
 import duckdb
 from metrics import CHARGES_SQL, METRICS_SQL
 ROOT=pathlib.Path(__file__).parent

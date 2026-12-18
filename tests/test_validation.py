@@ -1,5 +1,4 @@
 """Range and temporal logic checks exercised through the production pipeline."""
-from pathlib import Path
 import duckdb
 from run import build
 
