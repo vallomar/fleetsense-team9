@@ -5,6 +5,12 @@ import requests
 import download_data
 
 
+@pytest.fixture(autouse=True)
+def no_wait(monkeypatch):
+    # retries back off with time.sleep; tests must not wait for real
+    monkeypatch.setattr(download_data.time, 'sleep', lambda s: None)
+
+
 class FakeResponse:
     def __init__(self, chunks, fail_after=None, status=200):
         self.chunks, self.fail_after, self.status = chunks, fail_after, status
@@ -15,9 +21,13 @@ class FakeResponse:
     def __exit__(self, *exc):
         return False
 
+    @property
+    def status_code(self):
+        return self.status
+
     def raise_for_status(self):
         if self.status >= 400:
-            raise requests.HTTPError(f'{self.status}')
+            raise requests.HTTPError(f'{self.status}', response=self)
 
     def iter_content(self, chunk_size):
         for i, c in enumerate(self.chunks):
@@ -58,3 +68,37 @@ def test_existing_file_is_not_downloaded_again(tmp_path, monkeypatch):
     monkeypatch.setattr(download_data.requests, 'get', boom)
     row = download_data.get({'url': 'https://example.test/f.parquet'}, raw=tmp_path)
     assert row['bytes'] == 3
+
+
+def flaky(responses, calls):
+    def fake_get(*a, **k):
+        calls.append(1)
+        return responses[len(calls) - 1]
+    return fake_get
+
+
+def test_transient_failure_is_retried(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(download_data.requests, 'get', flaky(
+        [FakeResponse([b'ab', b'cd'], fail_after=1), FakeResponse([], status=503), FakeResponse([b'ab', b'cd'])], calls))
+    row = download_data.get({'url': 'https://example.test/f.parquet'}, raw=tmp_path)
+    assert len(calls) == 3
+    assert row['bytes'] == 4
+    assert sorted(x.name for x in tmp_path.iterdir()) == ['f.parquet']
+
+
+def test_gives_up_after_the_last_try(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(download_data.requests, 'get', flaky([FakeResponse([], status=502)] * download_data.TRIES, calls))
+    with pytest.raises(requests.HTTPError):
+        download_data.get({'url': 'https://example.test/f.parquet'}, raw=tmp_path)
+    assert len(calls) == download_data.TRIES
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_client_error_is_not_retried(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(download_data.requests, 'get', flaky([FakeResponse([], status=404)] * 3, calls))
+    with pytest.raises(requests.HTTPError):
+        download_data.get({'url': 'https://example.test/f.parquet'}, raw=tmp_path)
+    assert len(calls) == 1

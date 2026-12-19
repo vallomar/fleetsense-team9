@@ -1,8 +1,17 @@
 """Download the official TLC files listed in sources.json into data/raw."""
-import json, pathlib, requests, concurrent.futures, hashlib
+import json, pathlib, requests, concurrent.futures, hashlib, time
 ROOT=pathlib.Path(__file__).parent
 RAW=ROOT/'data/raw'
 CHUNK=1<<20  # 1 MiB
+# A dropped connection or a 5xx from the CDN is usually gone on the next try;
+# a 4xx (wrong URL, file withdrawn) is not, so it fails at once.
+TRIES=3
+BACKOFF=5  # seconds; doubles after each failed try
+
+def transient(err):
+ if isinstance(err,(requests.ConnectionError,requests.Timeout)): return True
+ resp=getattr(err,'response',None)
+ return isinstance(err,requests.HTTPError) and resp is not None and resp.status_code>=500
 
 def sha256_file(p):
  h=hashlib.sha256()
@@ -13,7 +22,8 @@ def sha256_file(p):
 def get(item, raw=None):
  raw=raw or RAW
  url=item['url']; name=url.rsplit('/',1)[-1]; p=raw/name
- if not p.exists():
+ for attempt in range(1,TRIES+1):
+  if p.exists(): break
   # Stream to a .part file and rename only when complete, so an interrupted
   # download is never mistaken for a finished file on the next run.
   part=p.with_name(p.name+'.part')
@@ -23,6 +33,11 @@ def get(item, raw=None):
     with open(part,'wb') as f:
      for block in r.iter_content(chunk_size=CHUNK): f.write(block)
    part.replace(p)
+  except requests.RequestException as err:
+   if attempt==TRIES or not transient(err): raise
+   wait=BACKOFF*2**(attempt-1)
+   print(f'{name}: {err}; retrying in {wait}s ({attempt}/{TRIES})',flush=True)
+   time.sleep(wait)
   finally:
    part.unlink(missing_ok=True)
  return {'file':name,'bytes':p.stat().st_size,'sha256':sha256_file(p),'url':url}
