@@ -45,7 +45,6 @@ def get(item, raw=None):
 if __name__=='__main__':
  RAW.mkdir(parents=True,exist_ok=True)
  sources=json.loads((ROOT/'sources.json').read_text())
- (ROOT/'sources.json').write_text(json.dumps(sources,indent=2))
  with concurrent.futures.ThreadPoolExecutor(max_workers=3) as ex:
   rows=list(ex.map(get,sources))
  (ROOT/'download_manifest.json').write_text(json.dumps(rows,indent=2))
