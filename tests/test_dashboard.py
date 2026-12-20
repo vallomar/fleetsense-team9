@@ -160,3 +160,13 @@ def test_hours_covering_share_rejects_bad_share_and_real_data():
     got = h.set_index("hour").loc[half, "avg_trips_per_day"].sum() / h["avg_trips_per_day"].sum()
     assert got >= 0.5
     assert len(half) < 24
+
+
+def test_quarantine_by_month_empty_file_is_zero_not_inf(tmp_path):
+    pd.DataFrame({
+        "file": ["yellow_tripdata_2025-01.parquet", "yellow_tripdata_2025-02.parquet"],
+        "rows_in": [10, 0], "rows_loaded": [8, 0], "rows_quarantined": [2, 0],
+    }).to_csv(tmp_path / "quality_counts.csv", index=False)
+    qm = data.quarantine_by_month(tmp_path)
+    assert list(qm["quarantine_pct"]) == [20.0, 0.0]
+    assert data.worst_quarantine_month(qm) == ("2025-01", 20.0)

@@ -133,11 +133,15 @@ def biggest_trip_swing(mom):
 
 def quarantine_by_month(reports=REPORTS):
     """Quarantine rate per source file (one file per month) from quality_counts.csv.
-    Returns month (YYYY-MM), rows_in, rows_loaded, rows_quarantined and quarantine_pct."""
+    Returns month (YYYY-MM), rows_in, rows_loaded, rows_quarantined and quarantine_pct
+    (0.0 for a file with no rows)."""
     q = load("quality_counts", reports).copy()
     q["month"] = q["file"].str.extract(r"(\d{4}-\d{2})", expand=False)
     q = q.dropna(subset=["month"]).sort_values("month").reset_index(drop=True)
-    q["quarantine_pct"] = (q["rows_quarantined"] / q["rows_in"] * 100).round(1)
+    # A file with no rows (rows_in = 0) has nothing quarantined: report 0.0, not inf or NaN,
+    # so worst_quarantine_month and the chart are not thrown off by an empty month.
+    rows_in = q["rows_in"].where(q["rows_in"] > 0)
+    q["quarantine_pct"] = (q["rows_quarantined"] / rows_in * 100).fillna(0.0).round(1)
     return q[["month", "rows_in", "rows_loaded", "rows_quarantined", "quarantine_pct"]]
 
 
