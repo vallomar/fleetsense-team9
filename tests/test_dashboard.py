@@ -69,6 +69,8 @@ def test_busiest_weekday():
     w = data.weekday_profile()
     assert data.busiest_weekday(w) == "Thu"
     assert data.busiest_weekday(w.assign(trips=[1, 9, 2, 3, 4, 5, 6])) == "Tue"
+    assert data.busiest_weekday(w.iloc[0:0]) is None
+    assert data.busiest_weekday(w.assign(trips=0)) is None  # all-zero week used to name Monday
 
 
 def test_month_over_month():

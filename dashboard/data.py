@@ -109,7 +109,10 @@ def weekday_profile(reports=REPORTS):
 
 
 def busiest_weekday(w):
-    """Name of the weekday with the most accepted trips."""
+    """Name of the weekday with the most accepted trips, or None if the table is empty or has no trips
+    (like biggest_trip_swing and worst_quarantine_month, so the caller can leave the caption out)."""
+    if w.empty or w["trips"].sum() <= 0:
+        return None
     return str(w.loc[w["trips"].idxmax(), "weekday"])
 
 

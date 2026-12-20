@@ -63,7 +63,8 @@ st.caption("Average accepted trips per calendar day by pickup hour, all zones, f
 
 st.subheader("Weekday profile")
 wk = data.weekday_profile()
-st.caption(f"Busiest weekday: {data.busiest_weekday(wk)}. Accepted trips by pickup weekday.")
+busiest = data.busiest_weekday(wk)
+st.caption((f"Busiest weekday: {busiest}. " if busiest else "") + "Accepted trips by pickup weekday.")
 st.bar_chart(wk.set_index("weekday")["trips"])
 
 st.subheader("Month-over-month change")
