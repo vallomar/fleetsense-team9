@@ -170,3 +170,14 @@ def test_quarantine_by_month_empty_file_is_zero_not_inf(tmp_path):
     qm = data.quarantine_by_month(tmp_path)
     assert list(qm["quarantine_pct"]) == [20.0, 0.0]
     assert data.worst_quarantine_month(qm) == ("2025-01", 20.0)
+
+
+def test_month_over_month_after_an_empty_month_is_nan_not_inf():
+    mom = data.month_over_month(pd.DataFrame({
+        "month": ["2025-01", "2025-02", "2025-03"],
+        "trips": [0, 100, 150],
+        "revenue_with_charges": [0.0, 10.0, 5.0]}))
+    assert pd.isna(mom.loc[1, "trips_change_pct"]) and pd.isna(mom.loc[1, "revenue_change_pct"])
+    assert mom.loc[2, "trips_change_pct"] == 50.0
+    assert mom.loc[2, "revenue_change_pct"] == -50.0
+    assert data.biggest_trip_swing(mom) == ("2025-03", 50.0)

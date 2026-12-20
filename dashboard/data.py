@@ -115,10 +115,12 @@ def busiest_weekday(w):
 
 def month_over_month(months):
     """Month table with percent change in trips and revenue_with_charges against the previous month.
-    The first month has no previous month, so its change is NaN."""
+    The first month has no previous month, so its change is NaN. A change from a month with zero
+    trips (or zero revenue) has no meaningful percent either, so it is NaN too, not inf."""
     m = months.sort_values("month")[["month", "trips", "revenue_with_charges"]].reset_index(drop=True)
-    m["trips_change_pct"] = (m["trips"].pct_change() * 100).round(1)
-    m["revenue_change_pct"] = (m["revenue_with_charges"].pct_change() * 100).round(1)
+    for col, out in (("trips", "trips_change_pct"), ("revenue_with_charges", "revenue_change_pct")):
+        prev = m[col].shift(1)
+        m[out] = ((m[col] / prev.where(prev != 0) - 1) * 100).round(1)
     return m
 
 
