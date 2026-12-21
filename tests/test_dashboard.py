@@ -191,3 +191,14 @@ def test_quarantine_reasons_ignores_blank_codes_and_spaces(tmp_path):
     qr = data.quarantine_reasons(tmp_path)
     assert dict(zip(qr["reason"], qr["records"])) == {"A": 8, "B": 5}
     assert "nan" not in set(qr["reason"])
+
+
+def test_rank_zones_rejects_a_bad_top():
+    import pytest
+    z = data.zone_table()
+    for bad in (0, -1, 2.5, True, None):
+        with pytest.raises(ValueError):
+            data.rank_zones(z, top=bad)
+    assert len(data.rank_zones(z, top=500)) == len(z)
+    import numpy as np
+    assert len(data.rank_zones(z, top=np.int64(3))) == 3

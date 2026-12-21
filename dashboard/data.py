@@ -3,6 +3,7 @@
 All numbers describe ACCEPTED records (35,759,618 of 48,722,602 source rows; 26.6% quarantined).
 Booking channel is 'unknown' for every TLC record, so hospital vs street counts are not reportable.
 """
+import numbers
 from pathlib import Path
 import pandas as pd
 
@@ -28,6 +29,10 @@ def filter_zones(z, zone_ids=None):
 
 
 def rank_zones(z, by="trips", top=20, ascending=False):
+    """The `top` zones ranked by `by`, numbered from 1. `top` must be a whole number of at least 1:
+    pandas reads head(-1) as "all but the last row", so top=-1 used to return 261 zones."""
+    if isinstance(top, bool) or not isinstance(top, numbers.Integral) or top < 1:
+        raise ValueError("top must be a whole number of at least 1")
     cols = ["zone_id", "zone", "trips", "hospital_booked_trips", "street_hail_trips",
             "unknown_channel_trips", "revenue_with_charges", "revenue_without_charges", "charges"]
     out = z.sort_values(by, ascending=ascending).head(top)[cols].reset_index(drop=True)
