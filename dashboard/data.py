@@ -4,6 +4,7 @@ All numbers describe ACCEPTED records (35,759,618 of 48,722,602 source rows; 26.
 Booking channel is 'unknown' for every TLC record, so hospital vs street counts are not reportable.
 """
 import numbers
+import re
 from pathlib import Path
 import pandas as pd
 
@@ -57,7 +58,18 @@ def cr1_ok(z):
     return bool((d == 0).all())
 
 
+MONTH_RE = r"\d{4}-(0[1-9]|1[0-2])"
+
+
 def month_range(m, start, end):
+    """Months from `start` to `end` inclusive, both written YYYY-MM. Months compare as text, so
+    "2025-3" used to sort after "2025-12" and return the wrong months without an error; it is now
+    refused. Bounds given the wrong way round are swapped instead of returning nothing."""
+    for name, value in (("start", start), ("end", end)):
+        if not isinstance(value, str) or not re.fullmatch(MONTH_RE, value):
+            raise ValueError(f"{name} must be a month written YYYY-MM, e.g. 2025-03 (got {value!r})")
+    if start > end:
+        start, end = end, start
     return m[(m["month"] >= start) & (m["month"] <= end)]
 
 

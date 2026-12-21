@@ -234,3 +234,13 @@ def test_zone_concentration_and_peak_hours_reject_a_bad_count():
         with pytest.raises(ValueError, match="n must be"):
             data.peak_hours(hours, bad)
     assert data.peak_hours(hours, 1) == [18]
+
+
+def test_month_range_checks_and_orders_its_bounds():
+    m = data.load("by_month")
+    # Reversed bounds give the same months instead of an empty table.
+    assert list(data.month_range(m, "2025-05", "2025-03")["month"]) == ["2025-03", "2025-04", "2025-05"]
+    # "2025-3" compared as text sorts after "2025-12", which used to pick the wrong months.
+    for bad in ("2025-3", "2025-13", "March", 202503):
+        with pytest.raises(ValueError, match="YYYY-MM"):
+            data.month_range(m, bad, "2025-12")
