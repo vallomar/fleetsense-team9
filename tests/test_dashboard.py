@@ -183,3 +183,11 @@ def test_month_over_month_after_an_empty_month_is_nan_not_inf():
     assert mom.loc[2, "trips_change_pct"] == 50.0
     assert mom.loc[2, "revenue_change_pct"] == -50.0
     assert data.biggest_trip_swing(mom) == ("2025-03", 50.0)
+
+
+def test_quarantine_reasons_ignores_blank_codes_and_spaces(tmp_path):
+    pd.DataFrame({"reason_code": ["A", "A| B", None, "B|"], "records": [5, 3, 7, 2]}).to_csv(
+        tmp_path / "quarantine_reasons.csv", index=False)
+    qr = data.quarantine_reasons(tmp_path)
+    assert dict(zip(qr["reason"], qr["records"])) == {"A": 8, "B": 5}
+    assert "nan" not in set(qr["reason"])

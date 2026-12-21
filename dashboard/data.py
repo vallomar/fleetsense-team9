@@ -166,7 +166,10 @@ def quarantine_reasons(reports=REPORTS):
     total = r["records"].sum()
     rows = {}
     for code, n in zip(r["reason_code"], r["records"]):
-        for reason in str(code).split("|"):
+        # A blank code (empty cell, read as NaN) used to show up as a reason called "nan", and
+        # "A| B" counted " B" apart from "B". Strip each part and skip empty ones.
+        parts = [] if pd.isna(code) else [p.strip() for p in str(code).split("|")]
+        for reason in filter(None, parts):
             rows[reason] = rows.get(reason, 0) + int(n)
     out = pd.DataFrame({"reason": list(rows), "records": list(rows.values())})
     out["share_of_quarantined"] = (out["records"] / total).round(4) if total else 0.0
