@@ -2,6 +2,7 @@ import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "dashboard"))
 import pandas as pd
+import pytest
 import data
 
 
@@ -212,3 +213,13 @@ def test_half_of_trips_caption():
     assert data.half_of_trips_caption(h.assign(avg_trips_per_day=0.0)) == ""
     assert data.half_of_trips_caption(h.head(0)) == ""
     assert "busiest hours (" in data.half_of_trips_caption(data.hourly_profile())
+
+
+def test_weekday_profile_rejects_non_iso_weekdays(tmp_path):
+    # dayofweek-style numbering (0 = Sunday) must not be read as ISO: 0 used to become "Sun" by
+    # wrapping around the list, which shifted every other day by one without any error.
+    w = data.load("by_weekday").copy()
+    w["iso_weekday"] = w["iso_weekday"] - 1
+    w.to_csv(tmp_path / "by_weekday.csv", index=False)
+    with pytest.raises(ValueError, match=r"iso_weekday \[0\]"):
+        data.weekday_profile(tmp_path)
