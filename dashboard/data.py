@@ -100,6 +100,18 @@ def hours_covering_share(hours, share=0.5):
     return [int(h) for h in ordered["hour"].head(n)]
 
 
+def half_of_trips_caption(hours):
+    """Sentence naming the fewest pickup hours that carry half of all trips, in clock order, e.g.
+    "6 busiest hours (14:00, 15:00, ...) carry half of all trips." Empty string when there are no
+    trips, so the dashboard does not print "0 busiest hours () carry half of all trips"."""
+    half = hours_covering_share(hours, 0.5)
+    if not half:
+        return ""
+    one = len(half) == 1
+    clock = ", ".join(f"{h}:00" for h in sorted(half))
+    return f"{len(half)} {'hour' if one else 'busiest hours'} ({clock}) {'carries' if one else 'carry'} half of all trips."
+
+
 WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
 

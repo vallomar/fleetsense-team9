@@ -57,9 +57,8 @@ st.caption("Split check, booked + street + unknown = trips in every zone: "
 
 st.subheader("Hourly demand profile")
 st.bar_chart(hours.set_index("hour")["avg_trips_per_day"])
-half = data.hours_covering_share(hours, 0.5)
 st.caption("Average accepted trips per calendar day by pickup hour, all zones, full year. "
-           f"{len(half)} busiest hours ({', '.join(f'{h}:00' for h in sorted(half))}) carry half of all trips.")
+           + data.half_of_trips_caption(hours))
 
 st.subheader("Weekday profile")
 wk = data.weekday_profile()

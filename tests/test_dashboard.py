@@ -202,3 +202,13 @@ def test_rank_zones_rejects_a_bad_top():
     assert len(data.rank_zones(z, top=500)) == len(z)
     import numpy as np
     assert len(data.rank_zones(z, top=np.int64(3))) == 3
+
+
+def test_half_of_trips_caption():
+    h = pd.DataFrame({"hour": [0, 1, 2], "avg_trips_per_day": [1.0, 8.0, 1.0]})
+    assert data.half_of_trips_caption(h) == "1 hour (1:00) carries half of all trips."
+    h2 = pd.DataFrame({"hour": [9, 3, 5], "avg_trips_per_day": [4.0, 4.0, 2.0]})
+    assert data.half_of_trips_caption(h2) == "2 busiest hours (3:00, 9:00) carry half of all trips."
+    assert data.half_of_trips_caption(h.assign(avg_trips_per_day=0.0)) == ""
+    assert data.half_of_trips_caption(h.head(0)) == ""
+    assert "busiest hours (" in data.half_of_trips_caption(data.hourly_profile())
