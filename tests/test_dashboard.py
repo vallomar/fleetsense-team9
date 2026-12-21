@@ -223,3 +223,14 @@ def test_weekday_profile_rejects_non_iso_weekdays(tmp_path):
     w.to_csv(tmp_path / "by_weekday.csv", index=False)
     with pytest.raises(ValueError, match=r"iso_weekday \[0\]"):
         data.weekday_profile(tmp_path)
+
+
+def test_zone_concentration_and_peak_hours_reject_a_bad_count():
+    z = data.zone_table()
+    hours = data.hourly_profile()
+    for bad in (0, -1, 2.5, True):
+        with pytest.raises(ValueError, match="top must be"):
+            data.zone_concentration(z, bad)
+        with pytest.raises(ValueError, match="n must be"):
+            data.peak_hours(hours, bad)
+    assert data.peak_hours(hours, 1) == [18]

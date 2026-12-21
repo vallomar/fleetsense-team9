@@ -28,11 +28,16 @@ def filter_zones(z, zone_ids=None):
     return z if not zone_ids else z[z["zone_id"].isin(zone_ids)]
 
 
+def _count(value, name):
+    """Check that a row count is a whole number of at least 1 (not a bool, float or negative)."""
+    if isinstance(value, bool) or not isinstance(value, numbers.Integral) or value < 1:
+        raise ValueError(f"{name} must be a whole number of at least 1")
+
+
 def rank_zones(z, by="trips", top=20, ascending=False):
     """The `top` zones ranked by `by`, numbered from 1. `top` must be a whole number of at least 1:
     pandas reads head(-1) as "all but the last row", so top=-1 used to return 261 zones."""
-    if isinstance(top, bool) or not isinstance(top, numbers.Integral) or top < 1:
-        raise ValueError("top must be a whole number of at least 1")
+    _count(top, "top")
     cols = ["zone_id", "zone", "trips", "hospital_booked_trips", "street_hail_trips",
             "unknown_channel_trips", "revenue_with_charges", "revenue_without_charges", "charges"]
     out = z.sort_values(by, ascending=ascending).head(top)[cols].reset_index(drop=True)
@@ -62,7 +67,9 @@ def hourly_profile(reports=REPORTS):
 
 
 def zone_concentration(z, top=10):
-    """Share of accepted trips that start in the `top` busiest pickup zones (0 to 1)."""
+    """Share of accepted trips that start in the `top` busiest pickup zones (0 to 1).
+    `top` must be at least 1: nlargest(0) or nlargest(-1) is empty, which read as a share of 0%."""
+    _count(top, "top")
     total = z["trips"].sum()
     if total == 0:
         return 0.0
@@ -80,7 +87,9 @@ def revenue_per_trip(z):
 
 
 def peak_hours(hours, n=3):
-    """The n busiest pickup hours as a list of hour numbers, busiest first."""
+    """The n busiest pickup hours as a list of hour numbers, busiest first. `n` must be at least 1:
+    n=0 gave an empty list, and the dashboard metric then showed a blank value."""
+    _count(n, "n")
     return [int(h) for h in hours.nlargest(n, "avg_trips_per_day")["hour"]]
 
 
