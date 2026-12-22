@@ -64,7 +64,8 @@ st.subheader("Weekday profile")
 wk = data.weekday_profile()
 busiest = data.busiest_weekday(wk)
 st.caption((f"Busiest weekday: {busiest}. " if busiest else "") + "Accepted trips by pickup weekday.")
-st.bar_chart(wk.set_index("weekday")["trips"])
+# Streamlit sorts a text axis alphabetically (Fri, Mon, Sat, ...), so number the days to keep Mon..Sun.
+st.bar_chart(wk.assign(day=wk["iso_weekday"].astype(str) + " " + wk["weekday"]).set_index("day")["trips"])
 
 st.subheader("Month-over-month change")
 mom = data.month_over_month(months)
