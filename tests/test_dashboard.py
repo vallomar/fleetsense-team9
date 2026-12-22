@@ -255,3 +255,9 @@ def test_zone_table_counts_a_zone_once_when_its_name_is_listed_twice(tmp_path):
     assert z["trips"].sum() == 15
     assert z.loc[z["zone_id"] == 1, "zone"].item() == "Newark"
 
+
+def test_rank_zones_refuses_an_unknown_column():
+    z = data.zone_table()
+    with pytest.raises(ValueError, match="by must be one of"):
+        data.rank_zones(z, by="revenue")
+    assert data.rank_zones(z, by="charges", top=1)["zone_id"].item() == data.rank_zones(z, by="charges", top=3)["zone_id"].iloc[0]

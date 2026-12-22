@@ -37,10 +37,15 @@ def _count(value, name):
         raise ValueError(f"{name} must be a whole number of at least 1")
 
 
+RANKABLE = ["trips", "hospital_booked_trips", "street_hail_trips", "unknown_channel_trips", *MONEY]
+
+
 def rank_zones(z, by="trips", top=20, ascending=False):
     """The `top` zones ranked by `by`, numbered from 1. `top` must be a whole number of at least 1:
     pandas reads head(-1) as "all but the last row", so top=-1 used to return 261 zones."""
     _count(top, "top")
+    if by not in RANKABLE:
+        raise ValueError(f"by must be one of {', '.join(RANKABLE)} (got {by!r})")
     cols = ["zone_id", "zone", "trips", "hospital_booked_trips", "street_hail_trips",
             "unknown_channel_trips", "revenue_with_charges", "revenue_without_charges", "charges"]
     out = z.sort_values(by, ascending=ascending).head(top)[cols].reset_index(drop=True)
