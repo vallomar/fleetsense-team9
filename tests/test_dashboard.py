@@ -244,3 +244,14 @@ def test_month_range_checks_and_orders_its_bounds():
     for bad in ("2025-3", "2025-13", "March", 202503):
         with pytest.raises(ValueError, match="YYYY-MM"):
             data.month_range(m, bad, "2025-12")
+
+
+def test_zone_table_counts_a_zone_once_when_its_name_is_listed_twice(tmp_path):
+    pd.DataFrame({"zone_id": [1, 2], "trips": [10, 5]}).to_csv(tmp_path / "by_zone.csv", index=False)
+    pd.DataFrame({"zone_id": [1, 1, 2], "zone": ["Newark", "Newark Airport", "Jamaica Bay"]}).to_csv(
+        tmp_path / "zones_chart_data.csv", index=False)
+    z = data.zone_table(tmp_path)
+    assert len(z) == 2
+    assert z["trips"].sum() == 15
+    assert z.loc[z["zone_id"] == 1, "zone"].item() == "Newark"
+

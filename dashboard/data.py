@@ -17,9 +17,11 @@ def load(name, reports=REPORTS):
 
 
 def zone_table(reports=REPORTS):
-    """Zone aggregates with names. Zones without a name row keep their id as the label."""
+    """Zone aggregates with names. Zones without a name row keep their id as the label.
+    A zone listed twice in the names file would duplicate its row in the merge and count its trips
+    and revenue twice, so only the first name per zone is kept."""
     z = load("by_zone", reports)
-    names = load("zones_chart_data", reports)[["zone_id", "zone"]]
+    names = load("zones_chart_data", reports)[["zone_id", "zone"]].drop_duplicates("zone_id")
     z = z.merge(names, on="zone_id", how="left")
     z["zone"] = z["zone"].fillna("Zone " + z["zone_id"].astype(str))
     return z
