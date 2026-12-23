@@ -273,3 +273,10 @@ def test_rank_zones_breaks_ties_by_zone_id():
 def test_missing_report_names_the_file_and_the_fix(tmp_path):
     with pytest.raises(FileNotFoundError, match=r"by_zone\.csv is missing; run `python run.py`"):
         data.load("by_zone", tmp_path)
+
+
+def test_quarantine_reasons_counts_a_blank_record_count_as_zero(tmp_path):
+    pd.DataFrame({"reason_code": ["A", "B", "A|B"], "records": [4, None, 1]}).to_csv(
+        tmp_path / "quarantine_reasons.csv", index=False)
+    qr = data.quarantine_reasons(tmp_path)
+    assert dict(zip(qr["reason"], qr["records"])) == {"A": 5, "B": 1}
