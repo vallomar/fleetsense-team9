@@ -280,3 +280,12 @@ def test_quarantine_reasons_counts_a_blank_record_count_as_zero(tmp_path):
         tmp_path / "quarantine_reasons.csv", index=False)
     qr = data.quarantine_reasons(tmp_path)
     assert dict(zip(qr["reason"], qr["records"])) == {"A": 5, "B": 1}
+
+
+def test_month_over_month_never_shows_minus_zero():
+    import numpy as np
+    m = data.month_over_month(pd.DataFrame(
+        {"month": ["2025-01", "2025-02"], "trips": [100000, 99999], "revenue_with_charges": [10.0, 9.9999]}))
+    for col in ("trips_change_pct", "revenue_change_pct"):
+        assert m[col].iloc[1] == 0.0 and not np.signbit(m[col].iloc[1])
+    assert m["trips_change_pct"].isna().iloc[0]

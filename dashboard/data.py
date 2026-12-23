@@ -182,7 +182,8 @@ def month_over_month(months):
     m = months.sort_values("month")[["month", "trips", "revenue_with_charges"]].reset_index(drop=True)
     for col, out in (("trips", "trips_change_pct"), ("revenue_with_charges", "revenue_change_pct")):
         prev = m[col].shift(1)
-        m[out] = ((m[col] / prev.where(prev != 0) - 1) * 100).round(1)
+        # A tiny drop rounds to -0.0, which the table and the caption showed as "-0.0%"; make it 0.0.
+        m[out] = ((m[col] / prev.where(prev != 0) - 1) * 100).round(1) + 0.0
     return m
 
 
