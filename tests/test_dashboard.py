@@ -261,3 +261,10 @@ def test_rank_zones_refuses_an_unknown_column():
     with pytest.raises(ValueError, match="by must be one of"):
         data.rank_zones(z, by="revenue")
     assert data.rank_zones(z, by="charges", top=1)["zone_id"].item() == data.rank_zones(z, by="charges", top=3)["zone_id"].iloc[0]
+
+
+def test_rank_zones_breaks_ties_by_zone_id():
+    z = data.zone_table().sample(frac=1, random_state=7)  # shuffled
+    ranked = data.rank_zones(z, by="hospital_booked_trips", top=5)  # all zero: a full tie
+    assert ranked["zone_id"].tolist() == sorted(data.zone_table()["zone_id"])[:5]
+    assert data.rank_zones(z, top=5)["zone_id"].tolist() == data.rank_zones(data.zone_table(), top=5)["zone_id"].tolist()

@@ -48,7 +48,10 @@ def rank_zones(z, by="trips", top=20, ascending=False):
         raise ValueError(f"by must be one of {', '.join(RANKABLE)} (got {by!r})")
     cols = ["zone_id", "zone", "trips", "hospital_booked_trips", "street_hail_trips",
             "unknown_channel_trips", "revenue_with_charges", "revenue_without_charges", "charges"]
-    out = z.sort_values(by, ascending=ascending).head(top)[cols].reset_index(drop=True)
+    # Zones that tie on `by` (every zone has 0 hospital-booked trips) are ordered by zone id, so the
+    # ranking and its CSV come out the same on every run instead of in whatever order the sort left them.
+    out = (z.sort_values([by, "zone_id"], ascending=[ascending, True], kind="mergesort")
+           .head(top)[cols].reset_index(drop=True))
     out.insert(0, "rank", out.index + 1)
     return out
 
