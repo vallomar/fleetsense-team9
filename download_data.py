@@ -9,7 +9,9 @@ TRIES=3
 BACKOFF=5  # seconds; doubles after each failed try
 
 def transient(err):
- if isinstance(err,(requests.ConnectionError,requests.Timeout)): return True
+ # ChunkedEncodingError is the connection breaking in the middle of the body
+ # (a short read); it is not a ConnectionError, so it used to fail at once.
+ if isinstance(err,(requests.ConnectionError,requests.Timeout,requests.exceptions.ChunkedEncodingError)): return True
  resp=getattr(err,'response',None)
  return isinstance(err,requests.HTTPError) and resp is not None and resp.status_code>=500
 

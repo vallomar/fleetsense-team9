@@ -102,3 +102,19 @@ def test_client_error_is_not_retried(tmp_path, monkeypatch):
     with pytest.raises(requests.HTTPError):
         download_data.get({'url': 'https://example.test/f.parquet'}, raw=tmp_path)
     assert len(calls) == 1
+
+
+class CutResponse(FakeResponse):
+    """The body stops early: requests raises ChunkedEncodingError, not ConnectionError."""
+    def iter_content(self, chunk_size):
+        yield b'ab'
+        raise requests.exceptions.ChunkedEncodingError('Connection broken: IncompleteRead')
+
+
+def test_body_cut_short_is_retried(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(download_data.requests, 'get', flaky([CutResponse([]), FakeResponse([b'ab', b'cd'])], calls))
+    row = download_data.get({'url': 'https://example.test/f.parquet'}, raw=tmp_path)
+    assert len(calls) == 2
+    assert row['bytes'] == 4
+    assert sorted(x.name for x in tmp_path.iterdir()) == ['f.parquet']
