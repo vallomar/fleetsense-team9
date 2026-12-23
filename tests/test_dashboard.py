@@ -268,3 +268,8 @@ def test_rank_zones_breaks_ties_by_zone_id():
     ranked = data.rank_zones(z, by="hospital_booked_trips", top=5)  # all zero: a full tie
     assert ranked["zone_id"].tolist() == sorted(data.zone_table()["zone_id"])[:5]
     assert data.rank_zones(z, top=5)["zone_id"].tolist() == data.rank_zones(data.zone_table(), top=5)["zone_id"].tolist()
+
+
+def test_missing_report_names_the_file_and_the_fix(tmp_path):
+    with pytest.raises(FileNotFoundError, match=r"by_zone\.csv is missing; run `python run.py`"):
+        data.load("by_zone", tmp_path)

@@ -13,7 +13,13 @@ MONEY = ["revenue_with_charges", "revenue_without_charges", "charges"]
 
 
 def load(name, reports=REPORTS):
-    return pd.read_csv(Path(reports) / f"{name}.csv")
+    """Read reports/<name>.csv. A missing file says which one and how to make it, instead of a bare
+    FileNotFoundError from deep inside pandas."""
+    path = Path(reports) / f"{name}.csv"
+    if not path.is_file():
+        raise FileNotFoundError(f"{path} is missing; run `python run.py` (and `python analyse.py` "
+                                "for the *_chart_data files) to build the reports")
+    return pd.read_csv(path)
 
 
 def zone_table(reports=REPORTS):
