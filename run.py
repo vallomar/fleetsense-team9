@@ -4,6 +4,14 @@ import duckdb
 from metrics import CHARGES_SQL, METRICS_SQL
 ROOT=pathlib.Path(__file__).parent
 
+def sha256_file(p, chunk=1<<20):
+    # Hash in 1 MiB blocks: read_bytes() held a whole month (about 60 MB of parquet) in memory
+    # next to DuckDB's own 1 GB, only to hash it.
+    h=hashlib.sha256()
+    with open(p,'rb') as f:
+        for block in iter(lambda: f.read(chunk), b''): h.update(block)
+    return h.hexdigest()
+
 def build(root=ROOT):
     root=pathlib.Path(root); raw=root/'data/raw'; clean=root/'data/clean'; quarantine=root/'data/quarantine'
     out=root/'reports'; sql=root/'sql'
@@ -12,7 +20,7 @@ def build(root=ROOT):
     con.execute("SET memory_limit='1GB'"); con.execute('SET threads=2')
     con.execute('CREATE TABLE IF NOT EXISTS ingestion_manifest (file VARCHAR PRIMARY KEY, sha256 VARCHAR, rows_in BIGINT, rows_loaded BIGINT, rows_quarantined BIGINT)')
     for p in sorted(raw.glob('yellow_tripdata_*.parquet')):
-        digest=hashlib.sha256(p.read_bytes()).hexdigest(); old=con.execute('SELECT sha256 FROM ingestion_manifest WHERE file=?',[p.name]).fetchone()
+        digest=sha256_file(p); old=con.execute('SELECT sha256 FROM ingestion_manifest WHERE file=?',[p.name]).fetchone()
         if old:
             if old[0]!=digest: raise ValueError(f'{p.name} changed; review source revision before replacing')
             print('Already loaded:',p.name,flush=True); continue

@@ -1,6 +1,7 @@
 """Range and temporal logic checks exercised through the production pipeline."""
+import hashlib
 import duckdb
-from run import build
+from run import build, sha256_file
 
 def test_range_and_logic_quarantine(tmp_path):
  raw=tmp_path/'data/raw';raw.mkdir(parents=True)
@@ -21,3 +22,10 @@ def test_range_and_logic_quarantine(tmp_path):
  build(tmp_path)
  d=duckdb.connect(str(tmp_path/'data/warehouse.duckdb'))
  assert d.execute('select count(*) from fact_trips').fetchone()[0]==before
+
+def test_sha256_file_matches_hashing_the_whole_file(tmp_path):
+ p=tmp_path/'blob.bin'; data=bytes(range(256))*5000  # larger than one block of the small chunk below
+ p.write_bytes(data)
+ assert sha256_file(p,chunk=4096)==hashlib.sha256(data).hexdigest()
+ assert sha256_file(p)==hashlib.sha256(data).hexdigest()
+ p.write_bytes(b''); assert sha256_file(p)==hashlib.sha256(b'').hexdigest()
