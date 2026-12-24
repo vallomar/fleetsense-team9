@@ -166,7 +166,8 @@ WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
 
 def weekday_profile(reports=REPORTS):
-    """Accepted trips by pickup weekday (ISO 1=Mon..7=Sun) with name, share of trips and average fare."""
+    """Accepted trips by pickup weekday (ISO 1=Mon..7=Sun) with name, share of trips and average fare,
+    one row for each of the seven days."""
     w = load("by_weekday", reports)[["iso_weekday", "trips", "average_metered_fare"]].copy()
     w = w.sort_values("iso_weekday").reset_index(drop=True)
     # ISO weekdays run 1..7. A 0 (Sunday in DuckDB's dayofweek) used to come out as WEEKDAYS[-1]
@@ -174,6 +175,12 @@ def weekday_profile(reports=REPORTS):
     bad = sorted({int(i) for i in w["iso_weekday"] if not 1 <= int(i) <= 7})
     if bad:
         raise ValueError(f"by_weekday.csv has iso_weekday {bad}; expected 1 (Mon) to 7 (Sun)")
+    # A weekday with no trips has no row; it used to drop out of the chart (Mon..Sat with no Sun),
+    # so give it a row with 0 trips and no average fare.
+    w["iso_weekday"] = w["iso_weekday"].astype(int)
+    w = (w.set_index("iso_weekday").reindex(range(1, 8)).rename_axis("iso_weekday").reset_index()
+         .fillna({"trips": 0}))
+    w["trips"] = w["trips"].astype(int)
     w["weekday"] = w["iso_weekday"].map(lambda i: WEEKDAYS[int(i) - 1])
     total = w["trips"].sum()
     w["share_of_trips"] = (w["trips"] / total).round(6) if total else 0.0

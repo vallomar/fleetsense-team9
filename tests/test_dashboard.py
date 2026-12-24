@@ -325,3 +325,14 @@ def test_hourly_profile_has_every_hour_and_rejects_bad_ones(tmp_path):
     # the committed table already has all 24 hours and comes out unchanged
     real = data.hourly_profile()
     assert len(real) == 24 and (real["avg_trips_per_day"] > 0).all()
+
+
+def test_weekday_profile_keeps_a_day_with_no_trips(tmp_path):
+    pd.DataFrame({"iso_weekday": [1, 3, 2, 4, 5, 6], "trips": [10, 30, 20, 40, 50, 60],
+                  "average_metered_fare": [12.0, 13.0, 14.0, 15.0, 16.0, 17.0]}).to_csv(
+        tmp_path / "by_weekday.csv", index=False)
+    w = data.weekday_profile(tmp_path)
+    assert w["weekday"].tolist() == data.WEEKDAYS
+    assert w["trips"].tolist() == [10, 20, 30, 40, 50, 60, 0]
+    assert pd.isna(w.loc[6, "average_metered_fare"]) and w.loc[6, "share_of_trips"] == 0.0
+    assert data.busiest_weekday(w) == "Sat"
