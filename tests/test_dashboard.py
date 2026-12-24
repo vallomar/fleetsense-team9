@@ -289,3 +289,15 @@ def test_month_over_month_never_shows_minus_zero():
     for col in ("trips_change_pct", "revenue_change_pct"):
         assert m[col].iloc[1] == 0.0 and not np.signbit(m[col].iloc[1])
     assert m["trips_change_pct"].isna().iloc[0]
+
+
+def test_quarantine_by_month_adds_up_two_files_for_one_month(tmp_path):
+    pd.DataFrame({
+        "file": ["yellow_tripdata_2025-02.parquet", "yellow_tripdata_2025-01.parquet",
+                 "green_tripdata_2025-01.parquet"],
+        "rows_in": [10, 30, 10], "rows_loaded": [9, 24, 6], "rows_quarantined": [1, 6, 4],
+    }).to_csv(tmp_path / "quality_counts.csv", index=False)
+    qm = data.quarantine_by_month(tmp_path)
+    assert qm["month"].tolist() == ["2025-01", "2025-02"]
+    assert qm.loc[0, ["rows_in", "rows_loaded", "rows_quarantined"]].tolist() == [40, 30, 10]
+    assert qm["quarantine_pct"].tolist() == [25.0, 10.0]
