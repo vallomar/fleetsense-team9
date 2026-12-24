@@ -301,3 +301,12 @@ def test_quarantine_by_month_adds_up_two_files_for_one_month(tmp_path):
     assert qm["month"].tolist() == ["2025-01", "2025-02"]
     assert qm.loc[0, ["rows_in", "rows_loaded", "rows_quarantined"]].tolist() == [40, 30, 10]
     assert qm["quarantine_pct"].tolist() == [25.0, 10.0]
+
+
+def test_an_empty_report_names_the_file_and_the_fix(tmp_path):
+    (tmp_path / "by_month.csv").write_text("")
+    with pytest.raises(ValueError, match=r"by_month\.csv is empty; run `python run.py` again"):
+        data.load("by_month", tmp_path)
+    # a header with no rows is not empty: it loads as an empty table
+    (tmp_path / "by_month.csv").write_text("month,trips\n")
+    assert data.load("by_month", tmp_path).empty

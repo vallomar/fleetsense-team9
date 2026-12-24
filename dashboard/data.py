@@ -19,7 +19,12 @@ def load(name, reports=REPORTS):
     if not path.is_file():
         raise FileNotFoundError(f"{path} is missing; run `python run.py` (and `python analyse.py` "
                                 "for the *_chart_data files) to build the reports")
-    return pd.read_csv(path)
+    # A run stopped halfway can leave an empty file, which pandas reports only as "No columns to
+    # parse from file"; name the file and the fix instead.
+    try:
+        return pd.read_csv(path)
+    except pd.errors.EmptyDataError:
+        raise ValueError(f"{path} is empty; run `python run.py` again to rebuild the reports") from None
 
 
 def zone_table(reports=REPORTS):
