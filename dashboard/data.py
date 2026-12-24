@@ -95,8 +95,16 @@ def month_range(m, start, end):
 
 
 def hourly_profile(reports=REPORTS):
-    """Average accepted trips per calendar day by pickup hour (all zones, full year)."""
-    return load("hour_chart_data", reports).rename(columns={"bucket": "hour", "trips": "avg_trips_per_day"})
+    """Average accepted trips per calendar day by pickup hour (all zones, full year), one row for each
+    hour 0 to 23. An hour with no trips has no row in the chart data; it used to be missing from the
+    chart and the table, and now shows as 0. An hour outside 0..23 means the table is wrong."""
+    h = load("hour_chart_data", reports).rename(columns={"bucket": "hour", "trips": "avg_trips_per_day"})
+    bad = sorted({int(x) for x in h["hour"] if not 0 <= int(x) <= 23})
+    if bad:
+        raise ValueError(f"hour_chart_data.csv has hour {bad}; expected 0 to 23")
+    h["hour"] = h["hour"].astype(int)
+    return (h.set_index("hour").reindex(range(24), fill_value=0.0).rename_axis("hour").reset_index()
+            [["hour", "avg_trips_per_day"]])
 
 
 def zone_concentration(z, top=10):

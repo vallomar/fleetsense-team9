@@ -310,3 +310,18 @@ def test_an_empty_report_names_the_file_and_the_fix(tmp_path):
     # a header with no rows is not empty: it loads as an empty table
     (tmp_path / "by_month.csv").write_text("month,trips\n")
     assert data.load("by_month", tmp_path).empty
+
+
+def test_hourly_profile_has_every_hour_and_rejects_bad_ones(tmp_path):
+    pd.DataFrame({"bucket": [3, 0, 23], "trips": [5.0, 10.0, 2.5]}).to_csv(
+        tmp_path / "hour_chart_data.csv", index=False)
+    h = data.hourly_profile(tmp_path)
+    assert h["hour"].tolist() == list(range(24))
+    assert h.loc[[0, 1, 3, 23], "avg_trips_per_day"].tolist() == [10.0, 0.0, 5.0, 2.5]
+    assert data.peak_hours(h, 2) == [0, 3]
+    pd.DataFrame({"bucket": [0, 24], "trips": [1.0, 1.0]}).to_csv(tmp_path / "hour_chart_data.csv", index=False)
+    with pytest.raises(ValueError, match=r"hour \[24\]; expected 0 to 23"):
+        data.hourly_profile(tmp_path)
+    # the committed table already has all 24 hours and comes out unchanged
+    real = data.hourly_profile()
+    assert len(real) == 24 and (real["avg_trips_per_day"] > 0).all()
