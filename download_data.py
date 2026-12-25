@@ -44,10 +44,24 @@ def get(item, raw=None):
    part.unlink(missing_ok=True)
  return {'file':name,'bytes':p.stat().st_size,'sha256':sha256_file(p),'url':url}
 
+def changed_files(rows, committed):
+ """Files whose checksum differs from the committed manifest (new files are not changes).
+
+ The TLC sometimes republishes a month with corrected rows. Writing the new checksums over the
+ committed ones would hide that every number in reports/ came from the old file."""
+ old={r['file']:r['sha256'] for r in committed}
+ return sorted(r['file'] for r in rows if r['file'] in old and old[r['file']]!=r['sha256'])
+
 if __name__=='__main__':
  RAW.mkdir(parents=True,exist_ok=True)
  sources=json.loads((ROOT/'sources.json').read_text())
  with concurrent.futures.ThreadPoolExecutor(max_workers=3) as ex:
   rows=list(ex.map(get,sources))
- (ROOT/'download_manifest.json').write_text(json.dumps(rows,indent=2))
+ manifest=ROOT/'download_manifest.json'
+ changed=changed_files(rows,json.loads(manifest.read_text())) if manifest.exists() else []
+ if changed:
+  raise SystemExit('download_manifest.json left as it is; these files differ from the committed '
+                   f'checksums (the source was revised?): {", ".join(changed)}. Review the change '
+                   'before updating the manifest and rebuilding the reports.')
+ manifest.write_text(json.dumps(rows,indent=2))
  for r in rows: print(r['file'],r['bytes'])

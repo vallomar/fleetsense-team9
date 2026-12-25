@@ -118,3 +118,12 @@ def test_body_cut_short_is_retried(tmp_path, monkeypatch):
     assert len(calls) == 2
     assert row['bytes'] == 4
     assert sorted(x.name for x in tmp_path.iterdir()) == ['f.parquet']
+
+
+def test_changed_files_names_a_revised_source_only():
+    committed = [{'file': 'a.parquet', 'sha256': '1'}, {'file': 'b.parquet', 'sha256': '2'}]
+    rows = [{'file': 'b.parquet', 'sha256': 'X'}, {'file': 'a.parquet', 'sha256': '1'},
+            {'file': 'c.parquet', 'sha256': '3'}]  # c is new, not a change
+    assert download_data.changed_files(rows, committed) == ['b.parquet']
+    assert download_data.changed_files(committed, committed) == []
+    assert download_data.changed_files(rows, []) == []
