@@ -102,7 +102,8 @@ def _check_buckets(values, file, column, lo, hi, meaning):
     axis with duplicate labels". Each now gets a message that names the file, the column and the fix.
     """
     if values.isna().any():
-        raise ValueError(f"{file} has a blank {column}; rebuild it with `python analyse.py`")
+        raise ValueError(f"{file} has a blank {column}; rebuild the reports with `python run.py` "
+                         "and `python analyse.py`")
     nums = pd.to_numeric(values, errors="coerce")
     if nums.isna().any() or (nums % 1 != 0).any():
         odd = sorted({str(v) for v, n in zip(values, nums) if pd.isna(n) or n % 1 != 0})
@@ -191,13 +192,12 @@ def weekday_profile(reports=REPORTS):
     w = load("by_weekday", reports)[["iso_weekday", "trips", "average_metered_fare"]].copy()
     w = w.sort_values("iso_weekday").reset_index(drop=True)
     # ISO weekdays run 1..7. A 0 (Sunday in DuckDB's dayofweek) used to come out as WEEKDAYS[-1]
-    # and an 8 as an IndexError; say what is wrong with the table instead.
-    bad = sorted({int(i) for i in w["iso_weekday"] if not 1 <= int(i) <= 7})
-    if bad:
-        raise ValueError(f"by_weekday.csv has iso_weekday {bad}; expected 1 (Mon) to 7 (Sun)")
+    # and an 8 as an IndexError; a blank or repeated day stopped the page with a pandas error. Say
+    # what is wrong with the table instead.
+    w["iso_weekday"] = _check_buckets(w["iso_weekday"], "by_weekday.csv", "iso_weekday", 1, 7,
+                                      "1 (Mon) to 7 (Sun)")
     # A weekday with no trips has no row; it used to drop out of the chart (Mon..Sat with no Sun),
     # so give it a row with 0 trips and no average fare.
-    w["iso_weekday"] = w["iso_weekday"].astype(int)
     w = (w.set_index("iso_weekday").reindex(range(1, 8)).rename_axis("iso_weekday").reset_index()
          .fillna({"trips": 0}))
     w["trips"] = w["trips"].astype(int)

@@ -356,3 +356,15 @@ def test_hourly_profile_reads_hours_written_as_decimals(tmp_path):
     pd.DataFrame({"bucket": [0.0, 1.0], "trips": [2.0, 4.0]}).to_csv(tmp_path / "hour_chart_data.csv", index=False)
     h = data.hourly_profile(tmp_path)
     assert h.loc[[0, 1], "avg_trips_per_day"].tolist() == [2.0, 4.0]
+
+
+def test_weekday_profile_names_a_blank_or_repeated_day(tmp_path):
+    w = data.load("by_weekday").copy()
+    twice = pd.concat([w, w.head(1)])  # Monday listed twice, as two runs appended to one file would
+    twice.to_csv(tmp_path / "by_weekday.csv", index=False)
+    with pytest.raises(ValueError, match=r"lists iso_weekday \[1\] more than once"):
+        data.weekday_profile(tmp_path)
+    w.loc[0, "iso_weekday"] = None
+    w.to_csv(tmp_path / "by_weekday.csv", index=False)
+    with pytest.raises(ValueError, match=r"by_weekday.csv has a blank iso_weekday"):
+        data.weekday_profile(tmp_path)
