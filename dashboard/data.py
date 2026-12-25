@@ -94,15 +94,35 @@ def month_range(m, start, end):
     return m[(m["month"] >= start) & (m["month"] <= end)]
 
 
+def _check_buckets(values, file, column, lo, hi, meaning):
+    """Check that a bucket column holds whole numbers from lo to hi, each at most once.
+
+    A blank cell stopped the page with "cannot convert float NaN to integer", a fraction such as 3.5
+    was cut to 3 without a word, and a repeated bucket stopped it with pandas' "cannot reindex on an
+    axis with duplicate labels". Each now gets a message that names the file, the column and the fix.
+    """
+    if values.isna().any():
+        raise ValueError(f"{file} has a blank {column}; rebuild it with `python analyse.py`")
+    nums = pd.to_numeric(values, errors="coerce")
+    if nums.isna().any() or (nums % 1 != 0).any():
+        odd = sorted({str(v) for v, n in zip(values, nums) if pd.isna(n) or n % 1 != 0})
+        raise ValueError(f"{file} has {column} {odd}; expected whole numbers")
+    bad = sorted({int(x) for x in nums if not lo <= x <= hi})
+    if bad:
+        raise ValueError(f"{file} has {column} {bad}; expected {meaning}")
+    repeated = sorted({int(x) for x in nums[nums.duplicated()]})
+    if repeated:
+        raise ValueError(f"{file} lists {column} {repeated} more than once; expected one row each")
+    return nums.astype(int)
+
+
 def hourly_profile(reports=REPORTS):
     """Average accepted trips per calendar day by pickup hour (all zones, full year), one row for each
     hour 0 to 23. An hour with no trips has no row in the chart data; it used to be missing from the
-    chart and the table, and now shows as 0. An hour outside 0..23 means the table is wrong."""
+    chart and the table, and now shows as 0. An hour outside 0..23, a blank, a fraction or a repeated
+    hour means the table is wrong, and the message says which."""
     h = load("hour_chart_data", reports).rename(columns={"bucket": "hour", "trips": "avg_trips_per_day"})
-    bad = sorted({int(x) for x in h["hour"] if not 0 <= int(x) <= 23})
-    if bad:
-        raise ValueError(f"hour_chart_data.csv has hour {bad}; expected 0 to 23")
-    h["hour"] = h["hour"].astype(int)
+    h["hour"] = _check_buckets(h["hour"], "hour_chart_data.csv", "hour", 0, 23, "0 to 23")
     return (h.set_index("hour").reindex(range(24), fill_value=0.0).rename_axis("hour").reset_index()
             [["hour", "avg_trips_per_day"]])
 

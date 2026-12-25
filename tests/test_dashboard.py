@@ -336,3 +336,23 @@ def test_weekday_profile_keeps_a_day_with_no_trips(tmp_path):
     assert w["trips"].tolist() == [10, 20, 30, 40, 50, 60, 0]
     assert pd.isna(w.loc[6, "average_metered_fare"]) and w.loc[6, "share_of_trips"] == 0.0
     assert data.busiest_weekday(w) == "Sat"
+
+
+@pytest.mark.parametrize("buckets, message", [
+    ([0, None], r"blank hour"),
+    ([0, 3.5], r"hour \['3.5'\]; expected whole numbers"),
+    ([0, "x"], r"hour \['x'\]; expected whole numbers"),
+    ([0, 7, 7], r"lists hour \[7\] more than once"),
+])
+def test_hourly_profile_names_a_blank_fractional_or_repeated_hour(tmp_path, buckets, message):
+    pd.DataFrame({"bucket": buckets, "trips": [1.0] * len(buckets)}).to_csv(
+        tmp_path / "hour_chart_data.csv", index=False)
+    with pytest.raises(ValueError, match=message):
+        data.hourly_profile(tmp_path)
+
+
+def test_hourly_profile_reads_hours_written_as_decimals(tmp_path):
+    # a table written by pandas with a blank elsewhere stores hours as 0.0, 1.0...; those are whole hours
+    pd.DataFrame({"bucket": [0.0, 1.0], "trips": [2.0, 4.0]}).to_csv(tmp_path / "hour_chart_data.csv", index=False)
+    h = data.hourly_profile(tmp_path)
+    assert h.loc[[0, 1], "avg_trips_per_day"].tolist() == [2.0, 4.0]
