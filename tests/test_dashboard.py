@@ -391,3 +391,16 @@ def test_peak_hours_leaves_out_hours_without_trips(tmp_path):
     assert data.peak_hours(hours, 3) == [18, 9]
     (tmp_path / "hour_chart_data.csv").write_text("bucket,trips\n")
     assert data.peak_hours(data.hourly_profile(tmp_path), 3) == []
+
+
+def test_accepted_summary_matches_the_published_totals():
+    acc = data.accepted_summary()
+    assert acc == {"rows_in": 48722602, "rows_loaded": 35759618, "rows_quarantined": 12962984,
+                   "quarantined_pct": 26.6}
+    # the accepted rows are the trips the zone table adds up to
+    assert acc["rows_loaded"] == data.zone_table()["trips"].sum()
+
+
+def test_accepted_summary_of_an_empty_table_is_zero(tmp_path):
+    (tmp_path / "quality_counts.csv").write_text("file,sha256,rows_in,rows_loaded,rows_quarantined\n")
+    assert data.accepted_summary(tmp_path)["quarantined_pct"] == 0.0

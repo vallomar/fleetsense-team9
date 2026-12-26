@@ -261,6 +261,16 @@ def quarantine_by_month(reports=REPORTS):
     return q[["month", "rows_in", "rows_loaded", "rows_quarantined", "quarantine_pct"]]
 
 
+def accepted_summary(reports=REPORTS):
+    """Source rows read, loaded and quarantined over all files, with the quarantined share in percent
+    (one decimal), from quality_counts.csv. The dashboard banner used to have these numbers typed in,
+    so a rebuild on other months would have kept showing the 2025 totals."""
+    q = quarantine_by_month(reports)
+    rows_in, loaded, bad = (int(q[c].sum()) for c in ("rows_in", "rows_loaded", "rows_quarantined"))
+    return {"rows_in": rows_in, "rows_loaded": loaded, "rows_quarantined": bad,
+            "quarantined_pct": round(bad / rows_in * 100, 1) if rows_in else 0.0}
+
+
 def worst_quarantine_month(qm):
     """(month, percent) of the month with the highest quarantine rate, or None if the table is empty
     or no month has a quarantined row. With every month at 0.0%, idxmax picked the first month and

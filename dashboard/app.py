@@ -10,8 +10,10 @@ importlib.reload(data)  # pick up data.py changes when Streamlit keeps the old m
 
 st.set_page_config(page_title="FleetSense, Team 9", layout="wide")
 st.title("FleetSense: NYC yellow-taxi demand and revenue (2025)")
+acc = data.accepted_summary()
 st.warning(
-    "Accepted records only: 35,759,618 of 48,722,602 source rows (26.6% quarantined, mostly missing money fields). "
+    f"Accepted records only: {acc['rows_loaded']:,} of {acc['rows_in']:,} source rows "
+    f"({acc['quarantined_pct']:.1f}% quarantined, mostly missing money fields). "
     "This is not total city demand. Booking channel is unknown for every TLC record, so hospital vs street-hail "
     "counts cannot be reported from this data; the unknown column below is the whole total."
 )
