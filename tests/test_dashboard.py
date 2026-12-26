@@ -382,3 +382,12 @@ def test_top_quarantine_reason_is_none_when_no_record_was_quarantined(tmp_path):
     qr = data.quarantine_reasons(tmp_path)
     assert list(qr["records"]) == [0, 0]
     assert data.top_quarantine_reason(qr) is None
+
+
+def test_peak_hours_leaves_out_hours_without_trips(tmp_path):
+    (tmp_path / "hour_chart_data.csv").write_text("bucket,trips\n18,40.0\n9,12.5\n")
+    hours = data.hourly_profile(tmp_path)
+    assert len(hours) == 24
+    assert data.peak_hours(hours, 3) == [18, 9]
+    (tmp_path / "hour_chart_data.csv").write_text("bucket,trips\n")
+    assert data.peak_hours(data.hourly_profile(tmp_path), 3) == []

@@ -124,8 +124,11 @@ def hourly_profile(reports=REPORTS):
     hour means the table is wrong, and the message says which."""
     h = load("hour_chart_data", reports).rename(columns={"bucket": "hour", "trips": "avg_trips_per_day"})
     h["hour"] = _check_buckets(h["hour"], "hour_chart_data.csv", "hour", 0, 23, "0 to 23")
-    return (h.set_index("hour").reindex(range(24), fill_value=0.0).rename_axis("hour").reset_index()
-            [["hour", "avg_trips_per_day"]])
+    out = (h.set_index("hour").reindex(range(24), fill_value=0.0).rename_axis("hour").reset_index()
+           [["hour", "avg_trips_per_day"]])
+    # A header-only file gives an object column; make it numeric so sorting and nlargest work.
+    out["avg_trips_per_day"] = out["avg_trips_per_day"].astype(float)
+    return out
 
 
 def zone_concentration(z, top=10):
@@ -152,7 +155,11 @@ def peak_hours(hours, n=3):
     """The n busiest pickup hours as a list of hour numbers, busiest first. `n` must be at least 1:
     n=0 gave an empty list, and the dashboard metric then showed a blank value."""
     _count(n, "n")
-    return [int(h) for h in hours.nlargest(n, "avg_trips_per_day")["hour"]]
+    # hourly_profile fills hours without trips with 0, so with fewer than n busy hours (or none at
+    # all) nlargest padded the list with empty hours and the dashboard named 0:00, 1:00, 2:00 as
+    # the busiest. Only hours that have trips count.
+    busy = hours[hours["avg_trips_per_day"] > 0]
+    return [int(h) for h in busy.nlargest(n, "avg_trips_per_day")["hour"]]
 
 
 def hours_covering_share(hours, share=0.5):

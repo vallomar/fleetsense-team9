@@ -44,7 +44,7 @@ st.caption("Passenger charges incl. recorded tips and tax; cash tips are absent.
 
 m1, m2 = st.columns(2)
 m1.metric("Share of trips in the 10 busiest zones", f"{data.zone_concentration(z, 10):.1%}")
-m2.metric("Busiest pickup hours", ", ".join(f"{h}:00" for h in data.peak_hours(hours, 3)))
+m2.metric("Busiest pickup hours", ", ".join(f"{h}:00" for h in data.peak_hours(hours, 3)) or "no trips")
 
 st.subheader("Zone ranked table")
 ranked = data.rank_zones(zf, by=metric, top=top)
