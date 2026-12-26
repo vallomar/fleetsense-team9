@@ -375,3 +375,10 @@ def test_worst_quarantine_month_is_none_when_nothing_was_quarantined():
     assert data.worst_quarantine_month(qm) is None
     qm.loc[1, "quarantine_pct"] = 0.1
     assert data.worst_quarantine_month(qm) == ("2025-02", 0.1)
+
+
+def test_top_quarantine_reason_is_none_when_no_record_was_quarantined(tmp_path):
+    (tmp_path / "quarantine_reasons.csv").write_text("reason_code,records\nINVALID_ZONE,0\nNULL_DATETIME,0\n")
+    qr = data.quarantine_reasons(tmp_path)
+    assert list(qr["records"]) == [0, 0]
+    assert data.top_quarantine_reason(qr) is None

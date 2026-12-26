@@ -286,8 +286,10 @@ def quarantine_reasons(reports=REPORTS):
 
 
 def top_quarantine_reason(qr):
-    """(reason, share of quarantined records) for the most common single reason, or None if empty."""
-    if qr.empty:
+    """(reason, share of quarantined records) for the most common single reason, or None if the
+    table is empty or every reason has 0 records (a caption naming a reason with 0.0% of the
+    quarantined records says nothing true)."""
+    if qr.empty or not (qr["records"] > 0).any():
         return None
     row = qr.loc[qr["records"].idxmax()]
     return str(row["reason"]), float(row["share_of_quarantined"])
