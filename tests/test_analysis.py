@@ -25,3 +25,12 @@ def test_hourly_chart_is_per_loaded_day_not_per_365():
 def test_importing_analyse_does_not_need_the_warehouse():
     # the charts are built by main(); importing the module for its queries opens nothing
     assert callable(analyse.main) and "hour" in analyse.queries
+
+
+def test_weekday_bars_are_named_by_their_own_day():
+    # Tue 2025-03-04 and Thu 2025-03-06 only: the bars are Tue and Thu, not Mon and Tue
+    c = warehouse(["2025-03-04 08:00", "2025-03-06 09:00"])
+    buckets = analyse.chart_data(c)["weekday"]["bucket"]
+    assert analyse.bar_labels("weekday", buckets) == ["Tue", "Thu"]
+    assert analyse.bar_labels("weekday", range(1, 8)) == analyse.WEEKDAYS
+    assert analyse.bar_labels("hour", [0, 23]) == ["0", "23"]

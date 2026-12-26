@@ -14,6 +14,12 @@ queries={
 'month':"select strftime(pickup_datetime,'%Y-%m') as bucket,count(*)*1.0/day(last_day(min(pickup_datetime))) as trips from fact_trips group by 1 order by 1",
 'zones':"select z.LocationID as zone_id,z.Zone as zone,coalesce(b.trips,0) as trips,coalesce(b.charges,0) as charges,coalesce(b.revenue_with_charges,0) as gross from dim_zones z left join by_zone b on z.LocationID=b.zone_id where z.LocationID<=263 order by trips desc"
 }
+WEEKDAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun']
+def bar_labels(k,buckets):
+ # Name each weekday bar by its own ISO day. Seven fixed tick labels went wrong as soon as a day was
+ # missing (a run on a few days of data): the first bar was called Mon whatever day it was.
+ if k=='weekday': return [WEEKDAYS[int(b)-1] for b in buckets]
+ return [str(b) for b in buckets]
 def chart_data(c):
  return {k:c.execute(q).df() for k,q in queries.items()}
 def save(n,title,xlabel,ylabel):
@@ -25,9 +31,8 @@ def main():
  data=chart_data(c)
  for k,d in data.items(): d.to_csv(OUT/(k+'_chart_data.csv'),index=False)
  for k,desc in [('hour','Hour of day'),('weekday','ISO weekday'),('month','Month')]:
-  d=data[k]; plt.figure(figsize=(9,4.4)); plt.bar(d.bucket.astype(str),d.trips,color='#2563eb');
+  d=data[k]; plt.figure(figsize=(9,4.4)); plt.bar(bar_labels(k,d.bucket),d.trips,color='#2563eb');
   if k=='month': plt.xticks(rotation=40,ha='right')
-  if k=='weekday': plt.xticks(range(7),['Mon','Tue','Wed','Thu','Fri','Sat','Sun'])
   save(k+'.png',desc+' seasonality, average accepted trips per day',desc,'Trips per day')
  z=data['zones']
  for name,d in [('top_zones',z.head(10).iloc[::-1]),('bottom_zones',z.sort_values(['trips','zone_id']).head(10).iloc[::-1])]:
