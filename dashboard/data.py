@@ -252,6 +252,10 @@ def quarantine_by_month(reports=REPORTS):
     # Two files for one month (a re-downloaded copy, or another trip type added later) used to give
     # the month two rows, so the chart showed two bars with one label. Their counts are added up.
     counts = ["rows_in", "rows_loaded", "rows_quarantined"]
+    # A header-only file reads these columns as text (object), and the rounding below then
+    # failed on the pinned pandas with "Expected numeric dtype, got object instead".
+    for c in counts:
+        q[c] = pd.to_numeric(q[c], errors="coerce").fillna(0).astype("int64")
     q = (q.dropna(subset=["month"]).groupby("month", as_index=False)[counts].sum()
          .sort_values("month").reset_index(drop=True))
     # A file with no rows (rows_in = 0) has nothing quarantined: report 0.0, not inf or NaN,
