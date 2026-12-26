@@ -368,3 +368,10 @@ def test_weekday_profile_names_a_blank_or_repeated_day(tmp_path):
     w.to_csv(tmp_path / "by_weekday.csv", index=False)
     with pytest.raises(ValueError, match=r"by_weekday.csv has a blank iso_weekday"):
         data.weekday_profile(tmp_path)
+
+
+def test_worst_quarantine_month_is_none_when_nothing_was_quarantined():
+    qm = pd.DataFrame({"month": ["2025-01", "2025-02"], "quarantine_pct": [0.0, 0.0]})
+    assert data.worst_quarantine_month(qm) is None
+    qm.loc[1, "quarantine_pct"] = 0.1
+    assert data.worst_quarantine_month(qm) == ("2025-02", 0.1)

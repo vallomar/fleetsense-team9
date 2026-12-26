@@ -255,8 +255,10 @@ def quarantine_by_month(reports=REPORTS):
 
 
 def worst_quarantine_month(qm):
-    """(month, percent) of the month with the highest quarantine rate, or None if the table is empty."""
-    if qm.empty:
+    """(month, percent) of the month with the highest quarantine rate, or None if the table is empty
+    or no month has a quarantined row. With every month at 0.0%, idxmax picked the first month and
+    the dashboard named it as the "highest share quarantined" at 0.0%."""
+    if qm.empty or not (qm["quarantine_pct"] > 0).any():
         return None
     row = qm.loc[qm["quarantine_pct"].idxmax()]
     return str(row["month"]), float(row["quarantine_pct"])
