@@ -15,6 +15,7 @@ jobs:
           cache: pip
           cache-dependency-path: requirements.lock
       - run: pip install --require-hashes -r requirements.lock
+      - run: pip install -r requirements-phase2.txt
       - name: Lint (ruff)
         run: ruff check .
       - name: Tests (pytest)
