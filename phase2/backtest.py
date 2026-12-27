@@ -8,7 +8,7 @@ import duckdb
 import numpy as np
 import pandas as pd
 
-from phase2.features import calendar, data_digest, features, read_candidates
+from phase2.features import calendar, data_digest, features, read_candidates, verify_coverage
 
 MODELS = ('weekly_naive', 'lightgbm', 'ols')
 SEED = 2026
@@ -61,7 +61,9 @@ def run(args):
     paths=sorted((args.root/'data/clean').glob('*.parquet'))
     look=args.root/'data/raw/taxi_zone_lookup.csv'
     origins=[datetime.fromisoformat(s) for s in ('2025-02-24','2025-04-14','2025-07-14','2025-12-01')]
-    assert [p.stem for p in paths]==[f'2025-{m:02d}' for m in range(1,13)]
+    # A plain assert is skipped under `python -O`, and then a missing month would be zero-filled
+    # into the features as if no taxi had run; check the partitions with a real error.
+    verify_coverage(paths,datetime(2025,1,1),datetime(2026,1,1))
     params={'seed':SEED,'n_estimators':48,'max_depth':6,'num_leaves':25,'learning_rate':0.12,
             'random_state':SEED,'n_jobs':2,'verbosity':-1,'deterministic':True,'force_col_wise':True}
     model_params={k:v for k,v in params.items() if k!='seed'}
@@ -75,7 +77,9 @@ def run(args):
         for i,origin in enumerate(origins):
             end=origin+timedelta(days=7)
             h=history(con,origin-timedelta(days=49),origin)
-            train=h.dropna(subset=['actual','lag_168h']); assert train.hour.max()<origin
+            train=h.dropna(subset=['actual','lag_168h'])
+            if train.empty or train.hour.max()>=origin:
+                raise ValueError(f'fold {origin.date()}: training rows must all come before the origin')
             x=matrix(train); y=train.actual
             features(con,origin=origin,coverage_start=datetime(2025,1,1))
             future=con.execute('SELECT * FROM forecast_features ORDER BY zone_id,hour').df()
