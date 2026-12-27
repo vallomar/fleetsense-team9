@@ -12,8 +12,9 @@ def no_wait(monkeypatch):
 
 
 class FakeResponse:
-    def __init__(self, chunks, fail_after=None, status=200):
+    def __init__(self, chunks, fail_after=None, status=200, headers=None):
         self.chunks, self.fail_after, self.status = chunks, fail_after, status
+        self.headers = headers or {}
 
     def __enter__(self):
         return self
@@ -127,3 +128,29 @@ def test_changed_files_names_a_revised_source_only():
     assert download_data.changed_files(rows, committed) == ['b.parquet']
     assert download_data.changed_files(committed, committed) == []
     assert download_data.changed_files(rows, []) == []
+
+
+def test_body_shorter_than_content_length_is_retried(tmp_path, monkeypatch):
+    calls = []
+    short = FakeResponse([b'ab'], headers={'Content-Length': '4'})
+    whole = FakeResponse([b'ab', b'cd'], headers={'Content-Length': '4'})
+    monkeypatch.setattr(download_data.requests, 'get', flaky([short, whole], calls))
+    row = download_data.get({'url': 'https://example.test/f.parquet'}, raw=tmp_path)
+    assert len(calls) == 2
+    assert row['bytes'] == 4
+    assert sorted(x.name for x in tmp_path.iterdir()) == ['f.parquet']
+
+
+def test_body_always_short_leaves_no_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(download_data.requests, 'get',
+                        lambda *a, **k: FakeResponse([b'ab'], headers={'Content-Length': '10'}))
+    with pytest.raises(requests.exceptions.ChunkedEncodingError, match='2 of 10'):
+        download_data.get({'url': 'https://example.test/f.parquet'}, raw=tmp_path)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_compressed_body_is_not_checked_against_content_length(tmp_path, monkeypatch):
+    gz = FakeResponse([b'abcdef'], headers={'Content-Length': '3', 'Content-Encoding': 'gzip'})
+    monkeypatch.setattr(download_data.requests, 'get', lambda *a, **k: gz)
+    row = download_data.get({'url': 'https://example.test/z.csv'}, raw=tmp_path)
+    assert row['bytes'] == 6

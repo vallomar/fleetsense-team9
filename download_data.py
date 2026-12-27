@@ -34,6 +34,14 @@ def get(item, raw=None):
     r.raise_for_status()
     with open(part,'wb') as f:
      for block in r.iter_content(chunk_size=CHUNK): f.write(block)
+    # requests does not check the body against Content-Length when streaming: a
+    # connection closed early can end the loop quietly and leave a short file.
+    # With Content-Encoding (gzip) the length counts the compressed bytes, so skip it.
+    headers=getattr(r,'headers',None) or {}
+    expected=headers.get('Content-Length')
+    got=part.stat().st_size
+    if expected is not None and expected.isdigit() and headers.get('Content-Encoding','identity')=='identity' and got!=int(expected):
+     raise requests.exceptions.ChunkedEncodingError(f'got {got} of {expected} bytes')
    part.replace(p)
   except requests.RequestException as err:
    if attempt==TRIES or not transient(err): raise
