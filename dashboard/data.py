@@ -224,11 +224,17 @@ def busiest_weekday(w):
 
 def month_over_month(months):
     """Month table with percent change in trips and revenue_with_charges against the previous month.
-    The first month has no previous month, so its change is NaN. A change from a month with zero
+    The first month has no previous month, so its change is NaN, and so does a month whose previous
+    calendar month is missing from the table. A change from a month with zero
     trips (or zero revenue) has no meaningful percent either, so it is NaN too, not inf."""
     m = months.sort_values("month")[["month", "trips", "revenue_with_charges"]].reset_index(drop=True)
+    # With a month missing from the table (2025-03 not loaded), April used to be compared with
+    # February and shown as a month-over-month change. Only the calendar month just before counts.
+    ym = m["month"].astype(str).str.extract(r"^(\d{4})-(\d{2})$").astype(float)
+    index = ym[0] * 12 + ym[1]
+    follows = index - index.shift(1) == 1
     for col, out in (("trips", "trips_change_pct"), ("revenue_with_charges", "revenue_change_pct")):
-        prev = m[col].shift(1)
+        prev = m[col].shift(1).where(follows)
         # A tiny drop rounds to -0.0, which the table and the caption showed as "-0.0%"; make it 0.0.
         m[out] = ((m[col] / prev.where(prev != 0) - 1) * 100).round(1) + 0.0
     return m

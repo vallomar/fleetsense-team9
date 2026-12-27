@@ -404,3 +404,16 @@ def test_accepted_summary_matches_the_published_totals():
 def test_accepted_summary_of_an_empty_table_is_zero(tmp_path):
     (tmp_path / "quality_counts.csv").write_text("file,sha256,rows_in,rows_loaded,rows_quarantined\n")
     assert data.accepted_summary(tmp_path)["quarantined_pct"] == 0.0
+
+
+def test_month_over_month_skips_a_gap_in_the_months():
+    mom = data.month_over_month(pd.DataFrame({
+        "month": ["2025-04", "2025-01", "2025-02", "2025-12", "2026-01"],
+        "trips": [200, 100, 110, 300, 330],
+        "revenue_with_charges": [20.0, 10.0, 11.0, 30.0, 33.0]}))
+    change = dict(zip(mom["month"], mom["trips_change_pct"]))
+    assert change["2025-02"] == 10.0
+    assert pd.isna(change["2025-04"]), "March is missing, so April has no month-over-month change"
+    assert pd.isna(change["2025-12"])
+    assert change["2026-01"] == 10.0, "December to January is one month"
+    assert data.biggest_trip_swing(mom) == ("2025-02", 10.0)
