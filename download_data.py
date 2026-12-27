@@ -21,6 +21,13 @@ def sha256_file(p):
   for block in iter(lambda: f.read(CHUNK), b''): h.update(block)
  return h.hexdigest()
 
+def is_parquet(p):
+ size=p.stat().st_size
+ if size<8: return False
+ with open(p,'rb') as f:
+  start=f.read(4); f.seek(size-4); end=f.read(4)
+ return start==end==b'PAR1'
+
 def get(item, raw=None):
  raw=raw or RAW
  url=item['url']; name=url.rsplit('/',1)[-1]; p=raw/name
@@ -42,6 +49,11 @@ def get(item, raw=None):
     got=part.stat().st_size
     if expected is not None and expected.isdigit() and headers.get('Content-Encoding','identity')=='identity' and got!=int(expected):
      raise requests.exceptions.ChunkedEncodingError(f'got {got} of {expected} bytes')
+    # A CDN or a proxy can answer 200 with an HTML error page; a Parquet file
+    # starts and ends with PAR1, so anything else is refused before it is saved.
+    if name.endswith('.parquet') and not is_parquet(part):
+     with open(part,'rb') as f: head=f.read(16)
+     raise ValueError(f'{name}: the server did not send a Parquet file (it starts with {head!r})')
    part.replace(p)
   except requests.RequestException as err:
    if attempt==TRIES or not transient(err): raise

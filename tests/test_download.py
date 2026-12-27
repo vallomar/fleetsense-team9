@@ -38,17 +38,17 @@ class FakeResponse:
 
 
 def test_downloads_and_hashes(tmp_path, monkeypatch):
-    monkeypatch.setattr(download_data.requests, 'get', lambda *a, **k: FakeResponse([b'ab', b'cd']))
+    monkeypatch.setattr(download_data.requests, 'get', lambda *a, **k: FakeResponse([b'PAR1', b'PAR1']))
     row = download_data.get({'url': 'https://example.test/x/f.parquet'}, raw=tmp_path)
-    assert (tmp_path / 'f.parquet').read_bytes() == b'abcd'
-    assert row == {'file': 'f.parquet', 'bytes': 4,
-                   'sha256': hashlib.sha256(b'abcd').hexdigest(),
+    assert (tmp_path / 'f.parquet').read_bytes() == b'PAR1PAR1'
+    assert row == {'file': 'f.parquet', 'bytes': 8,
+                   'sha256': hashlib.sha256(b'PAR1PAR1').hexdigest(),
                    'url': 'https://example.test/x/f.parquet'}
 
 
 def test_interrupted_download_leaves_no_file(tmp_path, monkeypatch):
     monkeypatch.setattr(download_data.requests, 'get',
-                        lambda *a, **k: FakeResponse([b'ab', b'cd'], fail_after=1))
+                        lambda *a, **k: FakeResponse([b'PAR1', b'PAR1'], fail_after=1))
     with pytest.raises(requests.ConnectionError):
         download_data.get({'url': 'https://example.test/f.parquet'}, raw=tmp_path)
     assert list(tmp_path.iterdir()) == []
@@ -81,10 +81,10 @@ def flaky(responses, calls):
 def test_transient_failure_is_retried(tmp_path, monkeypatch):
     calls = []
     monkeypatch.setattr(download_data.requests, 'get', flaky(
-        [FakeResponse([b'ab', b'cd'], fail_after=1), FakeResponse([], status=503), FakeResponse([b'ab', b'cd'])], calls))
+        [FakeResponse([b'PAR1', b'PAR1'], fail_after=1), FakeResponse([], status=503), FakeResponse([b'PAR1', b'PAR1'])], calls))
     row = download_data.get({'url': 'https://example.test/f.parquet'}, raw=tmp_path)
     assert len(calls) == 3
-    assert row['bytes'] == 4
+    assert row['bytes'] == 8
     assert sorted(x.name for x in tmp_path.iterdir()) == ['f.parquet']
 
 
@@ -114,10 +114,10 @@ class CutResponse(FakeResponse):
 
 def test_body_cut_short_is_retried(tmp_path, monkeypatch):
     calls = []
-    monkeypatch.setattr(download_data.requests, 'get', flaky([CutResponse([]), FakeResponse([b'ab', b'cd'])], calls))
+    monkeypatch.setattr(download_data.requests, 'get', flaky([CutResponse([]), FakeResponse([b'PAR1', b'PAR1'])], calls))
     row = download_data.get({'url': 'https://example.test/f.parquet'}, raw=tmp_path)
     assert len(calls) == 2
-    assert row['bytes'] == 4
+    assert row['bytes'] == 8
     assert sorted(x.name for x in tmp_path.iterdir()) == ['f.parquet']
 
 
@@ -132,12 +132,12 @@ def test_changed_files_names_a_revised_source_only():
 
 def test_body_shorter_than_content_length_is_retried(tmp_path, monkeypatch):
     calls = []
-    short = FakeResponse([b'ab'], headers={'Content-Length': '4'})
-    whole = FakeResponse([b'ab', b'cd'], headers={'Content-Length': '4'})
+    short = FakeResponse([b'PAR1'], headers={'Content-Length': '8'})
+    whole = FakeResponse([b'PAR1', b'PAR1'], headers={'Content-Length': '8'})
     monkeypatch.setattr(download_data.requests, 'get', flaky([short, whole], calls))
     row = download_data.get({'url': 'https://example.test/f.parquet'}, raw=tmp_path)
     assert len(calls) == 2
-    assert row['bytes'] == 4
+    assert row['bytes'] == 8
     assert sorted(x.name for x in tmp_path.iterdir()) == ['f.parquet']
 
 
@@ -154,3 +154,17 @@ def test_compressed_body_is_not_checked_against_content_length(tmp_path, monkeyp
     monkeypatch.setattr(download_data.requests, 'get', lambda *a, **k: gz)
     row = download_data.get({'url': 'https://example.test/z.csv'}, raw=tmp_path)
     assert row['bytes'] == 6
+
+
+def test_html_page_instead_of_parquet_is_refused(tmp_path, monkeypatch):
+    page = FakeResponse([b'<html><body>Access Denied</body></html>'])
+    monkeypatch.setattr(download_data.requests, 'get', lambda *a, **k: page)
+    with pytest.raises(ValueError, match='did not send a Parquet file'):
+        download_data.get({'url': 'https://example.test/f.parquet'}, raw=tmp_path)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_parquet_check_reads_both_ends(tmp_path):
+    for body, ok in [(b'PAR1xxxxPAR1', True), (b'PAR1', False), (b'PAR1xxxxxxxx', False), (b'', False)]:
+        (tmp_path / 'f.parquet').write_bytes(body)
+        assert download_data.is_parquet(tmp_path / 'f.parquet') is ok, body
