@@ -52,6 +52,14 @@ def model_errors(frame):
     return rows
 
 
+def run_metrics(row):
+    """The MLflow metrics of one overall score row. A fold with no demand has a wape of None, and
+    mlflow.log_metrics refuses a None, which stopped the whole backtest after the model was fitted;
+    such a metric is left out and the run still records its mae and row count."""
+    values = {'mae': row['mae'], 'wape': row['wape'], 'scored_rows': row['rows']}
+    return {k: v for k, v in values.items() if v is not None}
+
+
 def run(args):
     import lightgbm as lgb
     import mlflow
@@ -112,7 +120,7 @@ def run(args):
                     mlflow.log_params({'data_version':data_version,'policy':'accepted-candidate','time_basis':'NY civil',
                                        'training_max_time':fold['training_max_time'],'origin':fold['origin'],
                                        'seed':SEED,'model_family':model,**details[model]})
-                    mlflow.log_metrics({'mae':r['mae'],'wape':r['wape'],'scored_rows':r['rows']})
+                    mlflow.log_metrics(run_metrics(r))
                     mlflow.log_artifact(str(work/sources[model]),'model')
                     mlflow.log_artifact(str(work/'scores.json'),'evaluation')
                     fold['run_ids'][model]=run.info.run_id
