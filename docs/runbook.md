@@ -42,3 +42,6 @@ CI must pass on main, then tag: `git tag v1.0.0 && git push origin v1.0.0`. The 
 | Channel reconciliation fails | Real channel data contains values the model does not know | Fix the channel mapping, keep unknown separate |
 | Dashboard build hangs | Heavy pinned packages built from source | Keep dashboard/requirements.txt small |
 | CI not running | GitHub Actions blocked on the account | Check account billing and Actions settings |
+| download_data.py prints "the file on disk is not a Parquet file" | An earlier download saved an HTML error page under the .parquet name | Nothing to do: the file is deleted and downloaded again |
+| download_data.py stops with "the server did not send a Parquet file" | The CDN or a proxy answered with an error page | Check the URL in sources.json in a browser, then run it again |
+| run.py stops with "rows read but ... loaded + ... quarantined" | A row matched both the clean and the quarantine filter, or neither | Fix the reason_code checks in run.py; the ingestion manifest was not updated for that file |
