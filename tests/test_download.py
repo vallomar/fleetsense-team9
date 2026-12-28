@@ -62,13 +62,26 @@ def test_http_error_leaves_no_file(tmp_path, monkeypatch):
 
 
 def test_existing_file_is_not_downloaded_again(tmp_path, monkeypatch):
-    (tmp_path / 'f.parquet').write_bytes(b'old')
+    (tmp_path / 'f.parquet').write_bytes(b'PAR1oldPAR1')
+    (tmp_path / 'z.csv').write_bytes(b'old')
 
     def boom(*a, **k):
         raise AssertionError('should not download')
     monkeypatch.setattr(download_data.requests, 'get', boom)
     row = download_data.get({'url': 'https://example.test/f.parquet'}, raw=tmp_path)
-    assert row['bytes'] == 3
+    assert row['bytes'] == 11
+    assert download_data.get({'url': 'https://example.test/z.csv'}, raw=tmp_path)['bytes'] == 3
+
+
+def test_existing_parquet_that_is_not_parquet_is_downloaded_again(tmp_path, monkeypatch, capsys):
+    (tmp_path / 'f.parquet').write_bytes(b'<html>Access Denied</html>')
+    calls = []
+    monkeypatch.setattr(download_data.requests, 'get', flaky([FakeResponse([b'PAR1', b'PAR1'])], calls))
+    row = download_data.get({'url': 'https://example.test/f.parquet'}, raw=tmp_path)
+    assert calls == [1]
+    assert (tmp_path / 'f.parquet').read_bytes() == b'PAR1PAR1'
+    assert row['bytes'] == 8
+    assert 'not a Parquet file' in capsys.readouterr().out
 
 
 def flaky(responses, calls):

@@ -31,6 +31,11 @@ def is_parquet(p):
 def get(item, raw=None):
  raw=raw or RAW
  url=item['url']; name=url.rsplit('/',1)[-1]; p=raw/name
+ # A .parquet saved before the PAR1 check existed may be an HTML error page that
+ # the CDN sent with a 200; keeping it would fail much later, inside DuckDB.
+ if name.endswith('.parquet') and p.exists() and not is_parquet(p):
+  print(f'{name}: the file on disk is not a Parquet file; downloading it again',flush=True)
+  p.unlink()
  for attempt in range(1,TRIES+1):
   if p.exists(): break
   # Stream to a .part file and rename only when complete, so an interrupted
