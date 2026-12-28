@@ -249,19 +249,28 @@ def biggest_trip_swing(mom):
     return str(row["month"]), float(row["trips_change_pct"])
 
 
+QUALITY_COUNTS = ("rows_in", "rows_loaded", "rows_quarantined")
+
+
+def _quality_counts(reports=REPORTS):
+    """quality_counts.csv with its three row counts as whole numbers (a blank cell counts as 0)."""
+    q = load("quality_counts", reports).copy()
+    # A header-only file reads these columns as text (object), and the rounding in
+    # quarantine_by_month then failed on the pinned pandas with "Expected numeric dtype, got object".
+    for c in QUALITY_COUNTS:
+        q[c] = pd.to_numeric(q[c], errors="coerce").fillna(0).astype("int64")
+    return q
+
+
 def quarantine_by_month(reports=REPORTS):
     """Quarantine rate per source file (one file per month) from quality_counts.csv.
     Returns month (YYYY-MM), rows_in, rows_loaded, rows_quarantined and quarantine_pct
     (0.0 for a month with no rows), one row per month."""
-    q = load("quality_counts", reports).copy()
+    q = _quality_counts(reports)
     q["month"] = q["file"].str.extract(r"(\d{4}-\d{2})", expand=False)
     # Two files for one month (a re-downloaded copy, or another trip type added later) used to give
     # the month two rows, so the chart showed two bars with one label. Their counts are added up.
-    counts = ["rows_in", "rows_loaded", "rows_quarantined"]
-    # A header-only file reads these columns as text (object), and the rounding below then
-    # failed on the pinned pandas with "Expected numeric dtype, got object instead".
-    for c in counts:
-        q[c] = pd.to_numeric(q[c], errors="coerce").fillna(0).astype("int64")
+    counts = list(QUALITY_COUNTS)
     q = (q.dropna(subset=["month"]).groupby("month", as_index=False)[counts].sum()
          .sort_values("month").reset_index(drop=True))
     # A file with no rows (rows_in = 0) has nothing quarantined: report 0.0, not inf or NaN,
@@ -274,8 +283,10 @@ def quarantine_by_month(reports=REPORTS):
 def accepted_summary(reports=REPORTS):
     """Source rows read, loaded and quarantined over all files, with the quarantined share in percent
     (one decimal), from quality_counts.csv. The dashboard banner used to have these numbers typed in,
-    so a rebuild on other months would have kept showing the 2025 totals."""
-    q = quarantine_by_month(reports)
+    so a rebuild on other months would have kept showing the 2025 totals. Every file counts, also one
+    whose name has no YYYY-MM (the monthly chart leaves that one out, but the totals did too, so the
+    banner showed fewer source rows than were read)."""
+    q = _quality_counts(reports)
     rows_in, loaded, bad = (int(q[c].sum()) for c in ("rows_in", "rows_loaded", "rows_quarantined"))
     return {"rows_in": rows_in, "rows_loaded": loaded, "rows_quarantined": bad,
             "quarantined_pct": round(bad / rows_in * 100, 1) if rows_in else 0.0}

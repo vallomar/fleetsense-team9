@@ -406,6 +406,17 @@ def test_accepted_summary_of_an_empty_table_is_zero(tmp_path):
     assert data.accepted_summary(tmp_path)["quarantined_pct"] == 0.0
 
 
+def test_accepted_summary_counts_a_file_without_a_month_in_its_name(tmp_path):
+    pd.DataFrame({
+        "file": ["yellow_tripdata_2025-01.parquet", "yellow_tripdata_extra.parquet"],
+        "rows_in": [30, 10], "rows_loaded": [24, 6], "rows_quarantined": [6, 4],
+    }).to_csv(tmp_path / "quality_counts.csv", index=False)
+    assert data.accepted_summary(tmp_path) == {"rows_in": 40, "rows_loaded": 30, "rows_quarantined": 10,
+                                               "quarantined_pct": 25.0}
+    # the monthly chart still has one bar per month only
+    assert data.quarantine_by_month(tmp_path)["month"].tolist() == ["2025-01"]
+
+
 def test_month_over_month_skips_a_gap_in_the_months():
     mom = data.month_over_month(pd.DataFrame({
         "month": ["2025-04", "2025-01", "2025-02", "2025-12", "2026-01"],
