@@ -12,6 +12,13 @@ def sha256_file(p, chunk=1<<20):
         for block in iter(lambda: f.read(chunk), b''): h.update(block)
     return h.hexdigest()
 
+def check_split(name, rows_in, loaded, quarantined):
+    """Every source row must land in clean or quarantine, exactly once. This was a plain assert,
+    which `python -O` skips; the manifest would then record counts that do not add up."""
+    if rows_in != loaded + quarantined:
+        raise ValueError(f'{name}: {rows_in} rows read but {loaded} loaded + {quarantined} quarantined '
+                         f'= {loaded + quarantined}; the ingestion manifest was not updated')
+
 def build(root=ROOT):
     root=pathlib.Path(root); raw=root/'data/raw'; clean=root/'data/clean'; quarantine=root/'data/quarantine'
     out=root/'reports'; sql=root/'sql'
@@ -57,7 +64,7 @@ def build(root=ROOT):
         con.execute(f"COPY ({transform}) TO '{dest}' (FORMAT PARQUET)")
         con.execute(f"COPY (SELECT * FROM checked WHERE reason_code<>'') TO '{qdest}' (FORMAT PARQUET)")
         n=con.execute('select count(*) from checked').fetchone()[0]; loaded=con.execute(f"select count(*) from read_parquet('{dest}')").fetchone()[0]; bad=con.execute(f"select count(*) from read_parquet('{qdest}')").fetchone()[0]
-        assert n==loaded+bad
+        check_split(p.name,n,loaded,bad)
         con.execute('insert into ingestion_manifest values (?,?,?,?,?)',[p.name,digest,n,loaded,bad]); print(month,n,loaded,bad,flush=True)
     con.execute(f"CREATE OR REPLACE VIEW fact_trips AS SELECT * FROM read_parquet('{clean}/*.parquet')")
     con.execute(f"CREATE OR REPLACE VIEW dim_zones AS SELECT * FROM read_csv_auto('{raw/'taxi_zone_lookup.csv'}')")

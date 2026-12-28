@@ -1,7 +1,8 @@
 """Range and temporal logic checks exercised through the production pipeline."""
 import hashlib
 import duckdb
-from run import build, sha256_file
+import pytest
+from run import build, check_split, sha256_file
 
 def test_range_and_logic_quarantine(tmp_path):
  raw=tmp_path/'data/raw';raw.mkdir(parents=True)
@@ -29,3 +30,8 @@ def test_sha256_file_matches_hashing_the_whole_file(tmp_path):
  assert sha256_file(p,chunk=4096)==hashlib.sha256(data).hexdigest()
  assert sha256_file(p)==hashlib.sha256(data).hexdigest()
  p.write_bytes(b''); assert sha256_file(p)==hashlib.sha256(b'').hexdigest()
+
+def test_check_split_refuses_counts_that_do_not_add_up():
+ check_split('yellow_tripdata_2025-01.parquet',3,1,2)
+ with pytest.raises(ValueError,match=r'2025-01\.parquet: 3 rows read but 1 loaded \+ 1 quarantined = 2'):
+  check_split('yellow_tripdata_2025-01.parquet',3,1,1)
