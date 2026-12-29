@@ -48,6 +48,21 @@ Overall MAE 2.7757 trips per zone-hour against 4.032 for seasonal-naive.
 
 Segments worse than seasonal-naive: none.
 
+## Airport wave hours (the business question)
+
+*When will a flight wave flood an airport pickup zone?* A wave hour is one where JFK or LGA pickups reach the 90th percentile of that zone's previous 49 days. Four rolling-origin folds, 1344 zone-hours, 187 wave hours. Script: `phase2/client_eval.py`, which logs each fold to MLflow.
+
+| Zone | Forecast | MAE | WAPE | Wave recall | Wave precision |
+|---|---|---:|---:|---:|---:|
+| Both | model | 39.64 | 20.1% | 29.4% | 66.3% |
+| Both | seasonal-naive | 52.94 | 26.9% | 28.9% | 50.0% |
+| JFK | model | 40.45 | 17.1% | 41.5% | 75.6% |
+| JFK | seasonal-naive | 52.85 | 22.4% | 31.7% | 51.0% |
+| LGA | model | 38.84 | 24.6% | 20.0% | 55.3% |
+| LGA | seasonal-naive | 53.02 | 33.6% | 26.7% | 49.1% |
+
+The model has lower error and fewer false alarms, but it misses about seven in ten wave hours, and at LGA it catches fewer than seasonal-naive does. In the December fold it caught 2 of 65. Do not use it as a wave alarm.
+
 ## Four-hour intervals
 
 Calibrated per zone on the errors of the six weeks before each forecast. Observed coverage at 80% was 89.2% over 44520 shifts (at 95%: 96.9%). The intervals are wider than the level asks for.
