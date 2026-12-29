@@ -23,6 +23,8 @@ from pandas.tseries.holiday import USFederalHolidayCalendar
 SEED = 2026
 HORIZON = 168
 ZONES = 265
+NAMED_ZONES = 263  # 264 and 265 are unknown or outside NYC
+TOP_K = 10
 AIRPORTS = {132: 'JFK', 138: 'LGA'}
 FOLDS = ('2025-04-14', '2025-07-14', '2025-10-13', '2025-12-01')
 ISSUE = pd.Timestamp('2026-01-01')
@@ -110,6 +112,30 @@ def bounds(point, quantiles, level):
     return np.maximum(np.floor(point + low), 0), np.maximum(np.ceil(point + high), 0)
 
 
+def top_zones(totals, k=TOP_K):
+    """Zone ids of the k largest totals among the named zones; ties go to the lower id."""
+    order = np.argsort(-totals[:NAMED_ZONES], kind='stable')[:k]
+    return [int(i) + 1 for i in order]
+
+
+def rank_check(origin, actual, model, base):
+    """Compare the forecast and seasonal-naive top ten with the actual top ten, shift by shift."""
+    rows = []
+    for i, truth in enumerate(actual):
+        true_top, model_top = top_zones(truth), top_zones(model[i])
+        rows.append({'shift_start': (origin + pd.Timedelta(hours=4 * i)).isoformat(),
+                     'predicted_top': model_top, 'actual_top': true_top,
+                     'hits': len(set(model_top) & set(true_top)),
+                     'baseline_hits': len(set(top_zones(base[i])) & set(true_top))})
+    return rows
+
+
+def rank_summary(rows):
+    return {'shifts': len(rows),
+            'mean_hits': round(float(np.mean([r['hits'] for r in rows])), 2),
+            'baseline_mean_hits': round(float(np.mean([r['baseline_hits'] for r in rows])), 2)}
+
+
 def segment(name, actual, model, base):
     model_mae = float(np.abs(actual - model).mean())
     base_mae = float(np.abs(actual - base).mean())
@@ -119,6 +145,7 @@ def segment(name, actual, model, base):
 
 def backtest(stamp, x, y, boroughs):
     folds, scored, coverage = [], [], {p: [0, 0] for p in range(50, 100, 5)}
+    ranked, rank_folds = [], []
     for number, text in enumerate(FOLDS, start=1):
         origin = pd.Timestamp(text)
         mask = (stamp >= origin) & (stamp < origin + pd.Timedelta(hours=HORIZON))
@@ -131,6 +158,9 @@ def backtest(stamp, x, y, boroughs):
         calibration = fit(stamp, x, y, origin - CALIBRATION)
         quantiles = residual_quantiles(calibration, stamp, x, y, origin)
         actual, forecast = shift_sums(y[mask]), shift_sums(point)
+        rows = rank_check(origin, actual, forecast, shift_sums(naive))
+        rank_folds.append({'fold': number, 'origin': text} | rank_summary(rows))
+        ranked += rows
         for percent, counts in coverage.items():
             low, high = bounds(forecast, quantiles, percent / 100)
             counts[0] += int(((actual >= low) & (actual <= high)).sum())
@@ -149,7 +179,8 @@ def backtest(stamp, x, y, boroughs):
     report['segments_losing_to_baseline'] = [f"{group}: {row['segment']}" for group, rows in segments.items()
                                              for row in rows if row['loses_to_baseline']]
     observed = {str(p): {'observed_coverage': round(hit / n, 4), 'n_shifts': n} for p, (hit, n) in coverage.items()}
-    return report, observed
+    ranking = {'top_k': TOP_K, 'overall': rank_summary(ranked), 'folds': rank_folds, 'by_shift': ranked}
+    return report, observed, ranking
 
 
 def run(trips_dir, arrivals_dir, lookup, output):
@@ -159,7 +190,7 @@ def run(trips_dir, arrivals_dir, lookup, output):
     boroughs = {z['zone_id']: z['borough'] for z in zones}
     trips, arrivals = load_trips(trips_dir), load_arrivals(arrivals_dir)
     stamp, x, y = build_features(trips, arrivals)
-    report, coverage = backtest(stamp, x, y, boroughs)
+    report, coverage, ranking = backtest(stamp, x, y, boroughs)
     future = stamp >= ISSUE
     point = predict(fit(stamp, x, y, ISSUE), x, future).reshape(HORIZON, ZONES)
     quantiles = residual_quantiles(fit(stamp, x, y, ISSUE - CALIBRATION), stamp, x, y, ISSUE)
@@ -179,11 +210,12 @@ def run(trips_dir, arrivals_dir, lookup, output):
         'arrivals': {str(z): [int(v) for v in scheduled[:, z - 1]] for z in AIRPORTS},
         'shift_residual_quantiles': {str(z): [round(float(v), 2) for v in quantiles[:, z - 1]]
                                      for z in range(1, ZONES + 1)},
-        'backtest': report, 'coverage': coverage,
+        'backtest': report, 'coverage': coverage, 'ranking': ranking,
     }
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(artifact, separators=(',', ':')) + '\n')
     print(json.dumps(report['overall']), json.dumps(folds_of(report)), report['segments_losing_to_baseline'])
+    print(ranking['overall'], ranking['folds'])
     print({k: v['observed_coverage'] for k, v in coverage.items()}, output.stat().st_size)
 
 
