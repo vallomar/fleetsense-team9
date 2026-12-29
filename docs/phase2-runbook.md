@@ -16,6 +16,12 @@ Open `/docs` for the API. The service reads only `service/forecast.json`.
 4. `python -m phase2.release --trips data/clean --arrivals data/arrivals`
 5. `python -m pytest -q`, commit the new `service/forecast.json`; Vercel redeploys from `main` (root directory `service`).
 
+## Score the airport wave hours
+
+    python -m phase2.client_eval --trips data/clean --arrivals data/arrivals --output runs/client-eval
+
+The output folder must not exist yet. It holds `scores.json` and the MLflow database.
+
 ## Check a deployment
 
 `/health` answers 200, `/version` shows the expected data version, `/forecast/132` returns 168 rows.
