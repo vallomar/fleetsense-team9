@@ -7,7 +7,7 @@ Hourly seven-day and four-hour shift forecasts per NYC taxi zone, with predictio
     pip install -r service/requirements.txt
     uvicorn service.app:app --port 8000   # then open /docs
 
-- [Model card](docs/model-card.md): backtest against seasonal-naive, interval coverage, limits
+- [Model card](docs/model-card.md): backtest against seasonal-naive, interval coverage, top-ten zones per shift, limits
 - [Runbook](docs/phase2-runbook.md): rebuild, check and roll back
 - `phase2/`: features, backtest and the release build (`python -m phase2.release`)
 

@@ -77,3 +77,21 @@ Calibrated per zone on the errors of the six weeks before each forecast. Observe
 ## When not to trust it
 
 Holiday weeks, severe weather, daylight-saving transitions, and any date far from 31 December 2025, where the data ends.
+
+## Top ten zones per four-hour shift
+
+`GET /shifts/top?start=2026-01-01T16:00:00` returns the ten zones with the highest forecast for that shift.
+`GET /metrics/ranking` lists, for every backtest shift, the forecast top ten and the actual top ten.
+
+Mean number of actual top-ten zones found, out of 10, over the four backtest weeks (42 shifts each):
+
+| Fold start | Model | Seasonal-naive |
+| --- | --- | --- |
+| 2025-04-14 | 8.90 | 8.74 |
+| 2025-07-14 | 9.12 | 8.88 |
+| 2025-10-13 | 8.90 | 8.64 |
+| 2025-12-01 | 8.81 | 7.81 |
+| All 168 shifts | 8.93 | 8.52 |
+
+This counts which zones are in the list, not their exact order. Zones 264 and 265 (unknown or outside
+New York) are left out, and ties go to the lower zone id.
