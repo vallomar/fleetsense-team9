@@ -1,3 +1,20 @@
+# FleetSense, Team No 9
+
+## Phase 2: forecast service (v2.0.0)
+
+Hourly seven-day and four-hour shift forecasts per NYC taxi zone, with prediction intervals.
+
+    pip install -r service/requirements.txt
+    uvicorn service.app:app --port 8000   # then open /docs
+
+- [Model card](docs/model-card.md): backtest against seasonal-naive, interval coverage, limits
+- [Runbook](docs/phase2-runbook.md): rebuild, check and roll back
+- `phase2/`: features, backtest and the release build (`python -m phase2.release`)
+
+The forecast starts where the data ends (1 January 2026). There is no live data feed.
+
+---
+
 # FleetSense, Team No 9: Week 4
 
 Owner: Omar Ahmed Mohamed. Prepared 23 November 2026.
