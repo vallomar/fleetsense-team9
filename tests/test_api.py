@@ -56,3 +56,26 @@ def test_reports():
     assert {'intended_use', 'training_data', 'metrics_by_segment', 'known_weaknesses',
             'when_not_to_trust'} <= set(card)
     assert card['client_specific']['question']
+
+
+def test_top_ten_zones_for_a_shift():
+    body = client.get('/shifts/top?start=2026-01-02T16:00:00').json()
+    rows = body['zones']
+    assert [r['rank'] for r in rows] == list(range(1, 11))
+    trips = [r['predicted_trips'] for r in rows]
+    assert trips == sorted(trips, reverse=True) and all(r['zone_id'] <= 263 for r in rows)
+    one = client.get(f"/forecast/{rows[0]['zone_id']}/shifts").json()['shifts']
+    same = next(s for s in one if s['shift_start'] == body['shift_start'])
+    assert same['predicted_trips'] == rows[0]['predicted_trips']
+
+
+@pytest.mark.parametrize('start', ['2026-01-02T17:00:00', '2025-01-01T00:00:00'])
+def test_top_ten_rejects_a_time_that_is_not_a_forecast_shift(start):
+    assert client.get(f'/shifts/top?start={start}').status_code == 422
+
+
+def test_ranking_is_checked_against_actuals():
+    body = client.get('/metrics/ranking').json()
+    assert body['top_k'] == 10 and len(body['by_shift']) == body['overall']['shifts'] == 168
+    for row in body['by_shift']:
+        assert row['hits'] == len(set(row['predicted_top']) & set(row['actual_top']))
