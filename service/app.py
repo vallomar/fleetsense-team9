@@ -1,0 +1,117 @@
+"""FleetSense forecast API. Serves the committed artifact built by phase2.release."""
+import json
+from datetime import datetime, timedelta
+from pathlib import Path
+
+import numpy as np
+from fastapi import FastAPI, HTTPException, Query
+
+API_VERSION = '2.0.0'
+ARTIFACT = Path(__file__).parent / 'forecast.json'
+
+MODEL_CARD = {
+    'intended_use': 'Seven-day planning of accepted yellow-taxi pickups per NYC taxi zone, hourly and '
+                    'in four-hour shifts. A planning aid, not a dispatch guarantee.',
+    'training_data': '2025 NYC TLC yellow-taxi trips that pass the project quality checks, plus scheduled '
+                     'arrival times at JFK and LGA from the BTS Reporting Carrier On-Time Performance files.',
+    'model': 'LightGBM correction (absolute-error loss) on the median of the same hour in the last four weeks.',
+    'known_weaknesses': [
+        'Scheduled arrivals add almost nothing to accuracy in backtests; the four-week median alone does '
+        'about as well.',
+        'The arrival table covers US reporting carriers only, so international flights are missing.',
+        'The arrival table is the published schedule as recorded afterwards; late schedule changes are '
+        'not reconstructed.',
+        'Holidays, storms and events move demand outside the interval more often than the level suggests.',
+        'Rows rejected by quality checks are not counted, so this is not total demand.',
+    ],
+    'when_not_to_trust': [
+        'Holiday weeks and severe weather.',
+        'Any date far from the data, which ends on 31 December 2025.',
+        'Hours around daylight-saving clock changes.',
+    ],
+    'client_specific': {
+        'question': 'Can a wave of airport pickups be seen ahead from scheduled flight arrivals?',
+        'answer': 'Only partly. Airport zones are forecast better than seasonal-naive, but the arrival '
+                  'feature itself does not measurably improve them.',
+    },
+}
+
+
+def create_app(artifact_path=ARTIFACT):
+    data = json.loads(Path(artifact_path).read_text())
+    names = {z['zone_id']: z['zone_name'] for z in data['zones']}
+    times = data['timestamps']
+    app = FastAPI(title='FleetSense forecast API', version=API_VERSION,
+                  description='Hourly and four-hour shift demand forecasts per NYC taxi zone. '
+                              'Times are New York civil time.')
+
+    def header(zone_id):
+        if zone_id not in names or str(zone_id) not in data['forecast']:
+            raise HTTPException(404, 'unknown zone id')
+        return {'zone_id': zone_id, 'zone_name': names[zone_id], 'generated_at': data['generated_at'],
+                'data_as_of': data['data_as_of'], 'model_version': data['model_version']}
+
+    @app.get('/health')
+    def health():
+        return {'status': 'ok'}
+
+    @app.get('/version')
+    def version():
+        return {'api_version': API_VERSION, 'model_name': data['model_name'],
+                'model_version': data['model_version'], 'data_version': data['data_version']}
+
+    @app.get('/zones')
+    def zones():
+        return {'zones': data['zones']}
+
+    @app.get('/forecast/{zone_id}')
+    def forecast(zone_id: int):
+        out = header(zone_id)
+        arrivals = data['arrivals'].get(str(zone_id))
+        rows = []
+        for i, (stamp, value) in enumerate(zip(times, data['forecast'][str(zone_id)])):
+            row = {'timestamp': stamp, 'predicted_trips': value}
+            if arrivals:
+                row['scheduled_arrivals'] = arrivals[i]
+                row['airport_arrival_flag'] = arrivals[i] > 0
+            rows.append(row)
+        return out | {'horizon_hours': len(rows), 'forecasts': rows}
+
+    @app.get('/forecast/{zone_id}/shifts')
+    def shifts(zone_id: int, level: float = Query(0.8, gt=0, lt=1)):
+        out = header(zone_id)
+        values = data['forecast'][str(zone_id)]
+        quantiles = data['shift_residual_quantiles'][str(zone_id)]
+        low = quantiles[round((1 - level) / 2 * 200)]
+        high = quantiles[round((1 + level) / 2 * 200)]
+        rows = []
+        for i in range(0, len(values), 4):
+            point = sum(values[i:i + 4])
+            start = datetime.fromisoformat(times[i])
+            lower = max(0, int(np.floor(point + low)))
+            upper = max(lower, int(np.ceil(point + high)))
+            rows.append({'shift_start': start.isoformat(), 'shift_end': (start + timedelta(hours=4)).isoformat(),
+                         'predicted_trips': round(point, 2), 'lower': lower, 'upper': upper})
+        return out | {'interval_level': level, 'shifts': rows}
+
+    @app.get('/metrics/coverage')
+    def coverage(level: float = Query(0.8, gt=0, lt=1)):
+        key = str(round(level * 100))
+        if key not in data['coverage'] or abs(level * 100 - int(key)) > 1e-9:
+            raise HTTPException(422, f'coverage is measured for levels {sorted(data["coverage"])} percent')
+        return {'interval_level': level} | data['coverage'][key]
+
+    @app.get('/metrics/backtest')
+    def backtest():
+        return data['backtest']
+
+    @app.get('/model-card')
+    def model_card():
+        return MODEL_CARD | {'model_version': data['model_version'],
+                             'metrics_by_segment': {k: data['backtest'][k] for k in
+                                                    ('by_borough', 'by_hour_band', 'airport_zones')}}
+
+    return app
+
+
+app = create_app()
