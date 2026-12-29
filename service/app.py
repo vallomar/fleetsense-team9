@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 from fastapi import FastAPI, HTTPException, Query
 
-API_VERSION = '2.0.0'
+API_VERSION = '2.1.0'
 ARTIFACT = Path(__file__).parent / 'forecast.json'
 
 MODEL_CARD = {
@@ -45,6 +45,13 @@ def create_app(artifact_path=ARTIFACT):
                   description='Hourly and four-hour shift demand forecasts per NYC taxi zone. '
                               'Times are New York civil time.')
 
+    def interval(zone_id, point, level):
+        quantiles = data['shift_residual_quantiles'][str(zone_id)]
+        low = quantiles[round((1 - level) / 2 * 200)]
+        high = quantiles[round((1 + level) / 2 * 200)]
+        lower = max(0, int(np.floor(point + low)))
+        return lower, max(lower, int(np.ceil(point + high)))
+
     def header(zone_id):
         if zone_id not in names or str(zone_id) not in data['forecast']:
             raise HTTPException(404, 'unknown zone id')
@@ -81,18 +88,37 @@ def create_app(artifact_path=ARTIFACT):
     def shifts(zone_id: int, level: float = Query(0.8, gt=0, lt=1)):
         out = header(zone_id)
         values = data['forecast'][str(zone_id)]
-        quantiles = data['shift_residual_quantiles'][str(zone_id)]
-        low = quantiles[round((1 - level) / 2 * 200)]
-        high = quantiles[round((1 + level) / 2 * 200)]
         rows = []
         for i in range(0, len(values), 4):
             point = sum(values[i:i + 4])
             start = datetime.fromisoformat(times[i])
-            lower = max(0, int(np.floor(point + low)))
-            upper = max(lower, int(np.ceil(point + high)))
+            lower, upper = interval(zone_id, point, level)
             rows.append({'shift_start': start.isoformat(), 'shift_end': (start + timedelta(hours=4)).isoformat(),
                          'predicted_trips': round(point, 2), 'lower': lower, 'upper': upper})
         return out | {'interval_level': level, 'shifts': rows}
+
+    @app.get('/shifts/top')
+    def top_ten(start: datetime, level: float = Query(0.8, gt=0, lt=1)):
+        """The ten busiest zones forecast for the four-hour shift beginning at `start`."""
+        stamp = start.isoformat()
+        if stamp not in times or times.index(stamp) % 4:
+            raise HTTPException(422, f'start must be a shift start (00, 04, 08, 12, 16 or 20:00) '
+                                     f'from {times[0]} to {times[-4]}, New York time')
+        i = times.index(stamp)
+        totals = {z: sum(data['forecast'][str(z)][i:i + 4]) for z in names if z <= 263}
+        rows = []
+        for rank, zone_id in enumerate(sorted(totals, key=lambda z: (-totals[z], z))[:10], start=1):
+            lower, upper = interval(zone_id, totals[zone_id], level)
+            rows.append({'rank': rank, 'zone_id': zone_id, 'zone_name': names[zone_id],
+                         'predicted_trips': round(totals[zone_id], 2), 'lower': lower, 'upper': upper})
+        return {'shift_start': stamp, 'shift_end': (start + timedelta(hours=4)).isoformat(),
+                'interval_level': level, 'generated_at': data['generated_at'],
+                'data_as_of': data['data_as_of'], 'model_version': data['model_version'], 'zones': rows}
+
+    @app.get('/metrics/ranking')
+    def ranking():
+        """Backtest check of the forecast top ten against the actual top ten, shift by shift."""
+        return data['ranking']
 
     @app.get('/metrics/coverage')
     def coverage(level: float = Query(0.8, gt=0, lt=1)):
