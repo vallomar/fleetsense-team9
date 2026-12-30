@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import numpy as np
 from fastapi import FastAPI, HTTPException, Query
 
-API_VERSION = '2.1.0'
+API_VERSION = '2.2.0'
 ARTIFACT = Path(__file__).parent / 'forecast.json'
 NEW_YORK = 'America/New_York'
 

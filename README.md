@@ -7,6 +7,13 @@ Hourly seven-day and four-hour shift forecasts per NYC taxi zone, with predictio
     pip install -r service/requirements.txt
     uvicorn service.app:app --port 8000   # then open /docs
 
+Some requests (times are New York time; a start with an offset such as `Z` is converted):
+
+    GET /forecast/132?hours=24                          # next 24 hours for JFK Airport
+    GET /zones?borough=Brooklyn                         # the zones of one borough
+    GET /shifts/top?start=2026-01-02T16:00:00           # ten busiest zones for that shift
+    GET /shifts/top?start=2026-01-02T21:00:00Z&borough=Queens
+
 - [Model card](docs/model-card.md): backtest against seasonal-naive, interval coverage, top-ten zones per shift, limits
 - [Runbook](docs/phase2-runbook.md): rebuild, check and roll back
 - `phase2/`: features, backtest and the release build (`python -m phase2.release`)
