@@ -103,3 +103,23 @@ def test_zones_of_one_borough():
 def test_zones_of_an_unknown_borough_is_refused():
     response = client.get('/zones?borough=Hoboken')
     assert response.status_code == 422 and 'Manhattan' in response.text
+
+
+def test_top_ten_within_one_borough():
+    city = client.get('/shifts/top?start=2026-01-02T16:00:00').json()['zones']
+    body = client.get('/shifts/top?start=2026-01-02T16:00:00&borough=brooklyn').json()
+    assert body['borough'] == 'Brooklyn' and len(body['zones']) == 10
+    brooklyn = {z['zone_id'] for z in client.get('/zones?borough=Brooklyn').json()['zones']}
+    assert all(r['zone_id'] in brooklyn for r in body['zones'])
+    trips = [r['predicted_trips'] for r in body['zones']]
+    assert trips == sorted(trips, reverse=True)
+    # A Brooklyn zone in the city-wide list keeps its trips in the borough list.
+    for row in city:
+        if row['zone_id'] in brooklyn:
+            assert row['predicted_trips'] in trips
+    assert client.get('/shifts/top?start=2026-01-02T16:00:00&borough=Hoboken').status_code == 422
+
+
+def test_top_ten_of_a_borough_with_few_zones_lists_them_all():
+    body = client.get('/shifts/top?start=2026-01-02T16:00:00&borough=EWR').json()
+    assert [r['zone_id'] for r in body['zones']] == [1]

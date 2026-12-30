@@ -113,8 +113,9 @@ def create_app(artifact_path=ARTIFACT):
         return out | {'interval_level': level, 'shifts': rows}
 
     @app.get('/shifts/top')
-    def top_ten(start: datetime, level: float = Query(0.8, gt=0, lt=1)):
-        """The ten busiest zones forecast for the four-hour shift beginning at `start`."""
+    def top_ten(start: datetime, level: float = Query(0.8, gt=0, lt=1), borough: str | None = None):
+        """The ten busiest zones forecast for the four-hour shift beginning at `start`,
+        across the city or within one borough (`&borough=Brooklyn`)."""
         if start.tzinfo is not None:
             # A time with an offset (2026-01-02T21:00:00Z) is the same instant in New York time,
             # which is how the forecast is indexed.
@@ -127,14 +128,17 @@ def create_app(artifact_path=ARTIFACT):
             raise HTTPException(422, f'start must be a shift start (00, 04, 08, 12, 16 or 20:00) '
                                      f'from {times[0]} to {times[-4]}, New York time')
         i = times.index(stamp)
-        totals = {z: sum(data['forecast'][str(z)][i:i + 4]) for z in names if z <= 263}
+        borough_of = {z['zone_id']: z['borough'] for z in data['zones']}
+        wanted = borough_name(borough) if borough is not None else None
+        totals = {z: sum(data['forecast'][str(z)][i:i + 4]) for z in names
+                  if z <= 263 and wanted in (None, borough_of[z])}
         rows = []
         for rank, zone_id in enumerate(sorted(totals, key=lambda z: (-totals[z], z))[:10], start=1):
             lower, upper = interval(zone_id, totals[zone_id], level)
             rows.append({'rank': rank, 'zone_id': zone_id, 'zone_name': names[zone_id],
                          'predicted_trips': round(totals[zone_id], 2), 'lower': lower, 'upper': upper})
         return {'shift_start': stamp, 'shift_end': (start + timedelta(hours=4)).isoformat(),
-                'interval_level': level, 'generated_at': data['generated_at'],
+                **({'borough': wanted} if wanted else {}), 'interval_level': level, 'generated_at': data['generated_at'],
                 'data_as_of': data['data_as_of'], 'model_version': data['model_version'], 'zones': rows}
 
     @app.get('/metrics/ranking')
