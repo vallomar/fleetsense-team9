@@ -123,3 +123,15 @@ def test_top_ten_within_one_borough():
 def test_top_ten_of_a_borough_with_few_zones_lists_them_all():
     body = client.get('/shifts/top?start=2026-01-02T16:00:00&borough=EWR').json()
     assert [r['zone_id'] for r in body['zones']] == [1]
+
+
+def test_forecast_for_the_next_hours_only():
+    full = client.get('/forecast/132').json()['forecasts']
+    body = client.get('/forecast/132?hours=24').json()
+    assert body['horizon_hours'] == len(body['forecasts']) == 24
+    assert body['forecasts'] == full[:24]
+
+
+@pytest.mark.parametrize('hours', [0, -1, 169, 'day'])
+def test_forecast_hours_out_of_range_is_refused(hours):
+    assert client.get(f'/forecast/132?hours={hours}').status_code == 422

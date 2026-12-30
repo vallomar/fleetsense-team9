@@ -87,7 +87,8 @@ def create_app(artifact_path=ARTIFACT):
         return {'borough': name, 'zones': [z for z in data['zones'] if z['borough'] == name]}
 
     @app.get('/forecast/{zone_id}')
-    def forecast(zone_id: int):
+    def forecast(zone_id: int, hours: int | None = Query(None, ge=1, le=len(times))):
+        """Hourly forecast for the whole horizon, or only its first `hours` hours (`?hours=24`)."""
         out = header(zone_id)
         arrivals = data['arrivals'].get(str(zone_id))
         rows = []
@@ -97,6 +98,7 @@ def create_app(artifact_path=ARTIFACT):
                 row['scheduled_arrivals'] = arrivals[i]
                 row['airport_arrival_flag'] = arrivals[i] > 0
             rows.append(row)
+        rows = rows[:hours]
         return out | {'horizon_hours': len(rows), 'forecasts': rows}
 
     @app.get('/forecast/{zone_id}/shifts')
