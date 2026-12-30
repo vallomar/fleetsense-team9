@@ -79,3 +79,13 @@ def test_ranking_is_checked_against_actuals():
     assert body['top_k'] == 10 and len(body['by_shift']) == body['overall']['shifts'] == 168
     for row in body['by_shift']:
         assert row['hits'] == len(set(row['predicted_top']) & set(row['actual_top']))
+
+
+@pytest.mark.parametrize('start', ['2026-01-02T21:00:00Z', '2026-01-02T22:00:00%2B01:00'])
+def test_top_ten_takes_a_start_with_an_offset_as_new_york_time(start):
+    # 21:00 UTC and 22:00 at +01:00 are both 16:00 in New York (EST, UTC-5) on 2 January.
+    with_offset = client.get(f'/shifts/top?start={start}')
+    assert with_offset.status_code == 200, with_offset.text
+    local = client.get('/shifts/top?start=2026-01-02T16:00:00').json()
+    assert with_offset.json()['shift_start'] == '2026-01-02T16:00:00'
+    assert with_offset.json()['zones'] == local['zones']

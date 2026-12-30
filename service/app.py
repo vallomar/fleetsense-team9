@@ -2,12 +2,14 @@
 import json
 from datetime import datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import numpy as np
 from fastapi import FastAPI, HTTPException, Query
 
 API_VERSION = '2.1.0'
 ARTIFACT = Path(__file__).parent / 'forecast.json'
+NEW_YORK = 'America/New_York'
 
 MODEL_CARD = {
     'intended_use': 'Seven-day planning of accepted yellow-taxi pickups per NYC taxi zone, hourly and '
@@ -100,6 +102,13 @@ def create_app(artifact_path=ARTIFACT):
     @app.get('/shifts/top')
     def top_ten(start: datetime, level: float = Query(0.8, gt=0, lt=1)):
         """The ten busiest zones forecast for the four-hour shift beginning at `start`."""
+        if start.tzinfo is not None:
+            # A time with an offset (2026-01-02T21:00:00Z) is the same instant in New York time,
+            # which is how the forecast is indexed.
+            try:
+                start = start.astimezone(ZoneInfo(NEW_YORK)).replace(tzinfo=None)
+            except ZoneInfoNotFoundError:
+                raise HTTPException(422, 'give start in New York time without an offset')
         stamp = start.isoformat()
         if stamp not in times or times.index(stamp) % 4:
             raise HTTPException(422, f'start must be a shift start (00, 04, 08, 12, 16 or 20:00) '
