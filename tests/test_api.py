@@ -89,3 +89,17 @@ def test_top_ten_takes_a_start_with_an_offset_as_new_york_time(start):
     local = client.get('/shifts/top?start=2026-01-02T16:00:00').json()
     assert with_offset.json()['shift_start'] == '2026-01-02T16:00:00'
     assert with_offset.json()['zones'] == local['zones']
+
+
+def test_zones_of_one_borough():
+    body = client.get('/zones?borough=queens').json()
+    assert body['borough'] == 'Queens' and body['zones']
+    assert all(z['borough'] == 'Queens' for z in body['zones'])
+    assert {132, 138} <= {z['zone_id'] for z in body['zones']}, 'JFK and LaGuardia are in Queens'
+    every = client.get('/zones').json()['zones']
+    assert len(body['zones']) == sum(z['borough'] == 'Queens' for z in every)
+
+
+def test_zones_of_an_unknown_borough_is_refused():
+    response = client.get('/zones?borough=Hoboken')
+    assert response.status_code == 422 and 'Manhattan' in response.text

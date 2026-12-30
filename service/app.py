@@ -69,9 +69,22 @@ def create_app(artifact_path=ARTIFACT):
         return {'api_version': API_VERSION, 'model_name': data['model_name'],
                 'model_version': data['model_version'], 'data_version': data['data_version']}
 
+    boroughs = sorted({z['borough'] for z in data['zones']})
+
+    def borough_name(borough):
+        """The borough as the artifact spells it, whatever the case; 422 if there is no such borough."""
+        match = next((b for b in boroughs if b.lower() == borough.strip().lower()), None)
+        if match is None:
+            raise HTTPException(422, f'unknown borough; choose one of {boroughs}')
+        return match
+
     @app.get('/zones')
-    def zones():
-        return {'zones': data['zones']}
+    def zones(borough: str | None = None):
+        """Every taxi zone, or only those of one borough (`?borough=Queens`, any case)."""
+        if borough is None:
+            return {'zones': data['zones']}
+        name = borough_name(borough)
+        return {'borough': name, 'zones': [z for z in data['zones'] if z['borough'] == name]}
 
     @app.get('/forecast/{zone_id}')
     def forecast(zone_id: int):
