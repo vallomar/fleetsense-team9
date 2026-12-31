@@ -135,3 +135,25 @@ def test_forecast_for_the_next_hours_only():
 @pytest.mark.parametrize('hours', [0, -1, 169, 'day'])
 def test_forecast_hours_out_of_range_is_refused(hours):
     assert client.get(f'/forecast/132?hours={hours}').status_code == 422
+
+
+def test_clinic_and_overnight_windows():
+    body = client.get('/forecast/138/windows').json()
+    rows = body['windows']
+    assert [r['window'] for r in rows[:3]] == ['overnight', 'clinic_hours', 'overnight']
+    assert rows[1]['start'].endswith('T06:00:00') and rows[1]['end'].endswith('T22:00:00')
+    assert rows[2]['start'].endswith('T22:00:00') and rows[2]['hours'] == 8
+    assert sum(r['hours'] for r in rows) == 168
+    assert [r['hours'] for r in rows if not r['complete']] == [6, 2]
+    hourly = client.get('/forecast/138').json()
+    clinic = sum(h['predicted_trips'] for h in hourly['forecasts'] if 6 <= int(h['timestamp'][11:13]) < 22)
+    assert body['window_totals']['clinic_hours'] == pytest.approx(clinic, abs=0.05)
+    assert hourly['window_totals'] == body['window_totals']
+
+
+def test_window_totals_are_checked_against_actual_trips():
+    body = client.get('/metrics/windows/132').json()
+    assert body['week_start'] == '2025-12-01' and sum(r['hours'] for r in body['windows']) == 168
+    assert all(r['actual_trips'] >= 0 and r['predicted_trips'] >= 0 for r in body['windows'])
+    assert set(client.get('/metrics/windows').json()) == {'clinic_hours', 'overnight'}
+    assert client.get('/metrics/windows/999').status_code == 404
