@@ -7,9 +7,10 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import numpy as np
 from fastapi import FastAPI, HTTPException, Query
 
-API_VERSION = '2.2.0'
+API_VERSION = '2.3.0'
 ARTIFACT = Path(__file__).parent / 'forecast.json'
 NEW_YORK = 'America/New_York'
+CLINIC_START, CLINIC_END = 6, 22  # clinic hours are 06:00 to 22:00; the rest is overnight
 
 MODEL_CARD = {
     'intended_use': 'Seven-day planning of accepted yellow-taxi pickups per NYC taxi zone, hourly and '
@@ -39,6 +40,27 @@ MODEL_CARD = {
 }
 
 
+def day_windows(stamps):
+    """Split hourly timestamps into clinic-hours (06:00 to 22:00) and overnight (22:00 to 06:00)
+    windows. An overnight window belongs to the evening it starts on. Returns, in time order, each
+    window with the positions of its hours in `stamps`."""
+    windows = {}
+    for i, stamp in enumerate(stamps):
+        time = datetime.fromisoformat(stamp)
+        clinic = CLINIC_START <= time.hour < CLINIC_END
+        day = time.date() if time.hour >= CLINIC_START else time.date() - timedelta(days=1)
+        start = datetime(day.year, day.month, day.day, CLINIC_START if clinic else CLINIC_END)
+        length = CLINIC_END - CLINIC_START if clinic else 24 - (CLINIC_END - CLINIC_START)
+        row = windows.setdefault(start, {'window': 'clinic_hours' if clinic else 'overnight',
+                                         'date': day.isoformat(), 'start': start.isoformat(),
+                                         'end': (start + timedelta(hours=length)).isoformat(),
+                                         'full_length': length, 'index': []})
+        row['index'].append(i)
+    return [{'window': w['window'], 'date': w['date'], 'start': w['start'], 'end': w['end'],
+             'hours': len(w['index']), 'complete': len(w['index']) == w['full_length'],
+             'index': w['index']} for w in windows.values()]
+
+
 def create_app(artifact_path=ARTIFACT):
     data = json.loads(Path(artifact_path).read_text())
     names = {z['zone_id']: z['zone_name'] for z in data['zones']}
@@ -59,6 +81,16 @@ def create_app(artifact_path=ARTIFACT):
             raise HTTPException(404, 'unknown zone id')
         return {'zone_id': zone_id, 'zone_name': names[zone_id], 'generated_at': data['generated_at'],
                 'data_as_of': data['data_as_of'], 'model_version': data['model_version']}
+
+    def window_totals(zone_id):
+        """The zone's clinic-hours and overnight forecast, window by window and summed."""
+        values = data['forecast'][str(zone_id)]
+        rows, totals = [], {'clinic_hours': 0.0, 'overnight': 0.0}
+        for window in day_windows(times):
+            trips = sum(values[i] for i in window.pop('index'))
+            totals[window['window']] += trips
+            rows.append(window | {'predicted_trips': round(trips, 2)})
+        return {'window_totals': {k: round(v, 2) for k, v in totals.items()}, 'windows': rows}
 
     @app.get('/health')
     def health():
@@ -99,7 +131,29 @@ def create_app(artifact_path=ARTIFACT):
                 row['airport_arrival_flag'] = arrivals[i] > 0
             rows.append(row)
         rows = rows[:hours]
-        return out | {'horizon_hours': len(rows), 'forecasts': rows}
+        return out | {'horizon_hours': len(rows), 'forecasts': rows} | window_totals(zone_id)
+
+    @app.get('/forecast/{zone_id}/windows')
+    def windows(zone_id: int):
+        """Clinic-hours (06:00 to 22:00) and overnight totals for one zone over the seven days.
+        The first and last overnight windows are cut off by the forecast horizon (`complete` is false)."""
+        return header(zone_id) | window_totals(zone_id)
+
+    @app.get('/metrics/windows/{zone_id}')
+    def window_check(zone_id: int):
+        """One backtest week for a zone: forecast and actual trips in each clinic-hours and overnight window."""
+        out = header(zone_id)
+        check = data['window_check']
+        rows = [window | {'predicted_trips': p, 'actual_trips': a}
+                for window, p, a in zip(check['windows'], check['predicted'][str(zone_id)],
+                                        check['actual'][str(zone_id)])]
+        return {'zone_id': zone_id, 'zone_name': out['zone_name'], 'week_start': check['week_start'],
+                'windows': rows}
+
+    @app.get('/metrics/windows')
+    def window_error():
+        """Mean absolute error per window over all backtest weeks, against seasonal-naive."""
+        return data['window_check']['error']
 
     @app.get('/forecast/{zone_id}/shifts')
     def shifts(zone_id: int, level: float = Query(0.8, gt=0, lt=1)):
