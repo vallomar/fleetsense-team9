@@ -14,7 +14,7 @@ Some requests (times are New York time; a start with an offset such as `Z` is co
     GET /shifts/top?start=2026-01-02T16:00:00           # ten busiest zones for that shift
     GET /shifts/top?start=2026-01-02T21:00:00Z&borough=Queens
 
-- [Model card](docs/model-card.md): backtest against seasonal-naive, interval coverage, top-ten zones per shift, limits
+- [Model card](docs/model-card.md): backtest against seasonal-naive, interval coverage, top-ten zones per shift, clinic-hours and overnight totals, limits
 - [Runbook](docs/phase2-runbook.md): rebuild, check and roll back
 - `phase2/`: features, backtest and the release build (`python -m phase2.release`)
 

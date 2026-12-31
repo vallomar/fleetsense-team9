@@ -95,3 +95,23 @@ Mean number of actual top-ten zones found, out of 10, over the four backtest wee
 
 This counts which zones are in the list, not their exact order. Zones 264 and 265 (unknown or outside
 New York) are left out, and ties go to the lower zone id.
+
+## Clinic-hours and overnight totals
+
+Each zone forecast is also given as two totals: clinic hours (06:00 to 22:00) and overnight (22:00 to
+06:00 the next morning), New York time. An overnight window is dated by the evening it starts on.
+
+- `GET /forecast/{zone_id}/windows` returns each window and the two seven-day totals. `GET /forecast/{zone_id}`
+  carries the same fields. The first and last overnight windows are cut off by the forecast horizon and are
+  marked `complete: false`.
+- `GET /metrics/windows/{zone_id}` shows forecast against actual trips for every window of the week starting
+  1 December 2025.
+- `GET /metrics/windows` gives the mean absolute error per window over the four backtest weeks, complete
+  windows only, named zones 1 to 263:
+
+| Window | Zone-windows | Model MAE | Seasonal-naive MAE |
+| --- | --- | --- | --- |
+| Clinic hours (16 h) | 7,364 | 30.05 | 48.29 |
+| Overnight (8 h) | 6,312 | 10.55 | 17.02 |
+
+These are totals without prediction intervals. The four-hour intervals do not apply to them.

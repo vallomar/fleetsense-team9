@@ -20,6 +20,8 @@ import numpy as np
 import pandas as pd
 from pandas.tseries.holiday import USFederalHolidayCalendar
 
+from service.app import day_windows
+
 SEED = 2026
 HORIZON = 168
 ZONES = 265
@@ -136,6 +138,33 @@ def rank_summary(rows):
             'baseline_mean_hits': round(float(np.mean([r['baseline_hits'] for r in rows])), 2)}
 
 
+def window_sums(origin, hourly):
+    """(hours, zones) from `origin` to the windows and their (windows, zones) totals."""
+    stamps = [t.isoformat() for t in pd.date_range(origin, periods=len(hourly), freq='h')]
+    windows = day_windows(stamps)
+    totals = np.stack([hourly[w.pop('index')].sum(axis=0) for w in windows])
+    return windows, totals
+
+
+def window_check(folds):
+    """Score clinic-hours and overnight totals on every backtest week; keep the last week in full.
+    `folds` holds (origin, actual, model, baseline) with hourly (hours, zones) arrays."""
+    errors = {}
+    for origin, actual, model, base in folds:
+        windows, truth = window_sums(origin, actual)
+        forecast, naive = window_sums(origin, model)[1], window_sums(origin, base)[1]
+        for i, window in enumerate(windows):
+            if window['complete']:
+                pair = errors.setdefault(window['window'], ([], []))
+                pair[0].append(np.abs(truth[i] - forecast[i])[:NAMED_ZONES])
+                pair[1].append(np.abs(truth[i] - naive[i])[:NAMED_ZONES])
+    error = {name: {'zone_windows': int(np.size(model)), 'model_mae': round(float(np.mean(model)), 2),
+                    'baseline_mae': round(float(np.mean(base)), 2)} for name, (model, base) in errors.items()}
+    return {'week_start': origin.date().isoformat(), 'windows': windows, 'error': error,
+            'predicted': {str(z + 1): [round(float(v), 2) for v in forecast[:, z]] for z in range(truth.shape[1])},
+            'actual': {str(z + 1): [int(v) for v in truth[:, z]] for z in range(truth.shape[1])}}
+
+
 def segment(name, actual, model, base):
     model_mae = float(np.abs(actual - model).mean())
     base_mae = float(np.abs(actual - base).mean())
@@ -145,7 +174,7 @@ def segment(name, actual, model, base):
 
 def backtest(stamp, x, y, boroughs):
     folds, scored, coverage = [], [], {p: [0, 0] for p in range(50, 100, 5)}
-    ranked, rank_folds = [], []
+    ranked, rank_folds, hourly = [], [], []
     for number, text in enumerate(FOLDS, start=1):
         origin = pd.Timestamp(text)
         mask = (stamp >= origin) & (stamp < origin + pd.Timedelta(hours=HORIZON))
@@ -158,6 +187,7 @@ def backtest(stamp, x, y, boroughs):
         calibration = fit(stamp, x, y, origin - CALIBRATION)
         quantiles = residual_quantiles(calibration, stamp, x, y, origin)
         actual, forecast = shift_sums(y[mask]), shift_sums(point)
+        hourly.append((origin, y[mask].reshape(-1, ZONES), point.reshape(-1, ZONES), naive.reshape(-1, ZONES)))
         rows = rank_check(origin, actual, forecast, shift_sums(naive))
         rank_folds.append({'fold': number, 'origin': text} | rank_summary(rows))
         ranked += rows
@@ -180,7 +210,7 @@ def backtest(stamp, x, y, boroughs):
                                              for row in rows if row['loses_to_baseline']]
     observed = {str(p): {'observed_coverage': round(hit / n, 4), 'n_shifts': n} for p, (hit, n) in coverage.items()}
     ranking = {'top_k': TOP_K, 'overall': rank_summary(ranked), 'folds': rank_folds, 'by_shift': ranked}
-    return report, observed, ranking
+    return report, observed, ranking, window_check(hourly)
 
 
 def run(trips_dir, arrivals_dir, lookup, output):
@@ -190,7 +220,7 @@ def run(trips_dir, arrivals_dir, lookup, output):
     boroughs = {z['zone_id']: z['borough'] for z in zones}
     trips, arrivals = load_trips(trips_dir), load_arrivals(arrivals_dir)
     stamp, x, y = build_features(trips, arrivals)
-    report, coverage, ranking = backtest(stamp, x, y, boroughs)
+    report, coverage, ranking, windows = backtest(stamp, x, y, boroughs)
     future = stamp >= ISSUE
     point = predict(fit(stamp, x, y, ISSUE), x, future).reshape(HORIZON, ZONES)
     quantiles = residual_quantiles(fit(stamp, x, y, ISSUE - CALIBRATION), stamp, x, y, ISSUE)
@@ -210,12 +240,13 @@ def run(trips_dir, arrivals_dir, lookup, output):
         'arrivals': {str(z): [int(v) for v in scheduled[:, z - 1]] for z in AIRPORTS},
         'shift_residual_quantiles': {str(z): [round(float(v), 2) for v in quantiles[:, z - 1]]
                                      for z in range(1, ZONES + 1)},
-        'backtest': report, 'coverage': coverage, 'ranking': ranking,
+        'backtest': report, 'coverage': coverage, 'ranking': ranking, 'window_check': windows,
     }
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(artifact, separators=(',', ':')) + '\n')
     print(json.dumps(report['overall']), json.dumps(folds_of(report)), report['segments_losing_to_baseline'])
     print(ranking['overall'], ranking['folds'])
+    print(windows['error'])
     print({k: v['observed_coverage'] for k, v in coverage.items()}, output.stat().st_size)
 
 
