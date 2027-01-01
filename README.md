@@ -13,6 +13,11 @@ Some requests (times are New York time; a start with an offset such as `Z` is co
     GET /zones?borough=Brooklyn                         # the zones of one borough
     GET /shifts/top?start=2026-01-02T16:00:00           # ten busiest zones for that shift
     GET /shifts/top?start=2026-01-02T21:00:00Z&borough=Queens
+    GET /shifts/top?start=2026-01-02T16:00:00&limit=25  # the 25 busiest instead of ten
+    GET /zones?q=airport                                # zones whose name contains "airport"
+    GET /forecast/132/csv?hours=24                      # the same hours as a CSV file
+
+With `?hours=`, the clinic-hours and overnight totals cover only those hours.
 
 - [Model card](docs/model-card.md): backtest against seasonal-naive, interval coverage, top-ten zones per shift, clinic-hours and overnight totals, limits
 - [Runbook](docs/phase2-runbook.md): rebuild, check and roll back

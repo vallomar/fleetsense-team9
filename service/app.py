@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import numpy as np
 from fastapi import FastAPI, HTTPException, Query, Response
 
-API_VERSION = '2.3.0'
+API_VERSION = '2.4.0'
 ARTIFACT = Path(__file__).parent / 'forecast.json'
 NEW_YORK = 'America/New_York'
 CLINIC_START, CLINIC_END = 6, 22  # clinic hours are 06:00 to 22:00; the rest is overnight
