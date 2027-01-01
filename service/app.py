@@ -1,11 +1,13 @@
 """FleetSense forecast API. Serves the committed artifact built by phase2.release."""
+import csv
+import io
 import json
 from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import numpy as np
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Response
 
 API_VERSION = '2.3.0'
 ARTIFACT = Path(__file__).parent / 'forecast.json'
@@ -139,6 +141,20 @@ def create_app(artifact_path=ARTIFACT):
         rows = rows[:hours]
         # The window totals cover the same hours as the rows, so ?hours=24 sums one day, not seven.
         return out | {'horizon_hours': len(rows), 'forecasts': rows} | window_totals(zone_id, hours)
+
+    @app.get('/forecast/{zone_id}/csv', response_class=Response,
+             responses={200: {'content': {'text/csv': {}}}})
+    def forecast_csv(zone_id: int, hours: int | None = Query(None, ge=1, le=len(times))):
+        """The hourly forecast as a CSV file to open in a spreadsheet, for the whole horizon or
+        its first `hours` hours. Airport zones also get the scheduled arrivals column."""
+        rows = forecast(zone_id, hours)['forecasts']
+        columns = ['timestamp', 'predicted_trips'] + (['scheduled_arrivals'] if 'scheduled_arrivals' in rows[0] else [])
+        text = io.StringIO()
+        writer = csv.DictWriter(text, fieldnames=columns, extrasaction='ignore', lineterminator='\n')
+        writer.writeheader()
+        writer.writerows(rows)
+        return Response(text.getvalue(), media_type='text/csv', headers={
+            'Content-Disposition': f'attachment; filename="forecast_zone_{zone_id}.csv"'})
 
     @app.get('/forecast/{zone_id}/windows')
     def windows(zone_id: int):

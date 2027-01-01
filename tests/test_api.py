@@ -192,3 +192,19 @@ def test_top_zones_take_a_limit():
 @pytest.mark.parametrize('limit', [0, 51, 'all'])
 def test_top_zones_limit_out_of_range_is_refused(limit):
     assert client.get(f'/shifts/top?start=2026-01-02T16:00:00&limit={limit}').status_code == 422
+
+
+def test_forecast_as_csv():
+    import csv
+    import io
+    r = client.get('/forecast/132/csv?hours=24')
+    assert r.status_code == 200 and r.headers['content-type'].startswith('text/csv')
+    assert 'forecast_zone_132.csv' in r.headers['content-disposition']
+    rows = list(csv.DictReader(io.StringIO(r.text)))
+    hourly = client.get('/forecast/132?hours=24').json()['forecasts']
+    assert len(rows) == 24 and list(rows[0]) == ['timestamp', 'predicted_trips', 'scheduled_arrivals']
+    assert rows[0]['timestamp'] == hourly[0]['timestamp']
+    assert float(rows[0]['predicted_trips']) == pytest.approx(hourly[0]['predicted_trips'])
+    plain = list(csv.DictReader(io.StringIO(client.get('/forecast/1/csv').text)))
+    assert len(plain) == 168 and list(plain[0]) == ['timestamp', 'predicted_trips']
+    assert client.get('/forecast/999999/csv').status_code == 404
