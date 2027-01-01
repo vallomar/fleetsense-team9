@@ -82,11 +82,12 @@ def create_app(artifact_path=ARTIFACT):
         return {'zone_id': zone_id, 'zone_name': names[zone_id], 'generated_at': data['generated_at'],
                 'data_as_of': data['data_as_of'], 'model_version': data['model_version']}
 
-    def window_totals(zone_id):
-        """The zone's clinic-hours and overnight forecast, window by window and summed."""
+    def window_totals(zone_id, hours=None):
+        """The zone's clinic-hours and overnight forecast, window by window and summed, over the
+        whole horizon or only its first `hours` hours."""
         values = data['forecast'][str(zone_id)]
         rows, totals = [], {'clinic_hours': 0.0, 'overnight': 0.0}
-        for window in day_windows(times):
+        for window in day_windows(times[:hours]):
             trips = sum(values[i] for i in window.pop('index'))
             totals[window['window']] += trips
             rows.append(window | {'predicted_trips': round(trips, 2)})
@@ -131,7 +132,8 @@ def create_app(artifact_path=ARTIFACT):
                 row['airport_arrival_flag'] = arrivals[i] > 0
             rows.append(row)
         rows = rows[:hours]
-        return out | {'horizon_hours': len(rows), 'forecasts': rows} | window_totals(zone_id)
+        # The window totals cover the same hours as the rows, so ?hours=24 sums one day, not seven.
+        return out | {'horizon_hours': len(rows), 'forecasts': rows} | window_totals(zone_id, hours)
 
     @app.get('/forecast/{zone_id}/windows')
     def windows(zone_id: int):

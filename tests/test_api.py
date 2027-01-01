@@ -157,3 +157,14 @@ def test_window_totals_are_checked_against_actual_trips():
     assert all(r['actual_trips'] >= 0 and r['predicted_trips'] >= 0 for r in body['windows'])
     assert set(client.get('/metrics/windows').json()) == {'clinic_hours', 'overnight'}
     assert client.get('/metrics/windows/999').status_code == 404
+
+
+def test_window_totals_follow_the_hours_asked_for():
+    body = client.get('/forecast/138?hours=24').json()
+    assert sum(r['hours'] for r in body['windows']) == 24
+    clinic = sum(h['predicted_trips'] for h in body['forecasts'] if 6 <= int(h['timestamp'][11:13]) < 22)
+    overnight = sum(h['predicted_trips'] for h in body['forecasts']) - clinic
+    assert body['window_totals']['clinic_hours'] == pytest.approx(clinic, abs=0.05)
+    assert body['window_totals']['overnight'] == pytest.approx(overnight, abs=0.05)
+    full = client.get('/forecast/138').json()['window_totals']
+    assert body['window_totals']['clinic_hours'] < full['clinic_hours']
