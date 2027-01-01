@@ -112,12 +112,17 @@ def create_app(artifact_path=ARTIFACT):
         return match
 
     @app.get('/zones')
-    def zones(borough: str | None = None):
-        """Every taxi zone, or only those of one borough (`?borough=Queens`, any case)."""
-        if borough is None:
-            return {'zones': data['zones']}
-        name = borough_name(borough)
-        return {'borough': name, 'zones': [z for z in data['zones'] if z['borough'] == name]}
+    def zones(borough: str | None = None, q: str | None = Query(None, min_length=1)):
+        """Every taxi zone, or only those of one borough (`?borough=Queens`, any case), or those
+        whose name contains `q` (`?q=airport`, any case), to find a zone id without the full list."""
+        rows, out = data['zones'], {}
+        if borough is not None:
+            out['borough'] = borough_name(borough)
+            rows = [z for z in rows if z['borough'] == out['borough']]
+        if q is not None:
+            out['query'] = q.strip()
+            rows = [z for z in rows if out['query'].casefold() in z['zone_name'].casefold()]
+        return out | {'zones': rows}
 
     @app.get('/forecast/{zone_id}')
     def forecast(zone_id: int, hours: int | None = Query(None, ge=1, le=len(times))):

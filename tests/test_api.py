@@ -168,3 +168,14 @@ def test_window_totals_follow_the_hours_asked_for():
     assert body['window_totals']['overnight'] == pytest.approx(overnight, abs=0.05)
     full = client.get('/forecast/138').json()['window_totals']
     assert body['window_totals']['clinic_hours'] < full['clinic_hours']
+
+
+def test_zones_found_by_part_of_their_name():
+    body = client.get('/zones?q=airport').json()
+    assert body['query'] == 'airport'
+    assert {z['zone_id'] for z in body['zones']} >= {132, 138}
+    assert all('airport' in z['zone_name'].lower() for z in body['zones'])
+    queens = client.get('/zones?q=AIRPORT&borough=queens').json()
+    assert queens['borough'] == 'Queens' and all(z['borough'] == 'Queens' for z in queens['zones'])
+    assert client.get('/zones?q=nowhere-at-all').json()['zones'] == []
+    assert client.get('/zones?q=').status_code == 422
