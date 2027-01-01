@@ -176,9 +176,10 @@ def create_app(artifact_path=ARTIFACT):
         return out | {'interval_level': level, 'shifts': rows}
 
     @app.get('/shifts/top')
-    def top_ten(start: datetime, level: float = Query(0.8, gt=0, lt=1), borough: str | None = None):
+    def top_ten(start: datetime, level: float = Query(0.8, gt=0, lt=1), borough: str | None = None,
+                limit: int = Query(10, ge=1, le=50)):
         """The ten busiest zones forecast for the four-hour shift beginning at `start`,
-        across the city or within one borough (`&borough=Brooklyn`)."""
+        across the city or within one borough (`&borough=Brooklyn`); `&limit=` lists from 1 to 50."""
         if start.tzinfo is not None:
             # A time with an offset (2026-01-02T21:00:00Z) is the same instant in New York time,
             # which is how the forecast is indexed.
@@ -196,7 +197,7 @@ def create_app(artifact_path=ARTIFACT):
         totals = {z: sum(data['forecast'][str(z)][i:i + 4]) for z in names
                   if z <= 263 and wanted in (None, borough_of[z])}
         rows = []
-        for rank, zone_id in enumerate(sorted(totals, key=lambda z: (-totals[z], z))[:10], start=1):
+        for rank, zone_id in enumerate(sorted(totals, key=lambda z: (-totals[z], z))[:limit], start=1):
             lower, upper = interval(zone_id, totals[zone_id], level)
             rows.append({'rank': rank, 'zone_id': zone_id, 'zone_name': names[zone_id],
                          'predicted_trips': round(totals[zone_id], 2), 'lower': lower, 'upper': upper})

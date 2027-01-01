@@ -179,3 +179,16 @@ def test_zones_found_by_part_of_their_name():
     assert queens['borough'] == 'Queens' and all(z['borough'] == 'Queens' for z in queens['zones'])
     assert client.get('/zones?q=nowhere-at-all').json()['zones'] == []
     assert client.get('/zones?q=').status_code == 422
+
+
+def test_top_zones_take_a_limit():
+    ten = client.get('/shifts/top?start=2026-01-02T16:00:00').json()['zones']
+    three = client.get('/shifts/top?start=2026-01-02T16:00:00&limit=3').json()['zones']
+    assert len(ten) == 10 and three == ten[:3]
+    many = client.get('/shifts/top?start=2026-01-02T16:00:00&limit=25').json()['zones']
+    assert [r['rank'] for r in many] == list(range(1, 26)) and many[:10] == ten
+
+
+@pytest.mark.parametrize('limit', [0, 51, 'all'])
+def test_top_zones_limit_out_of_range_is_refused(limit):
+    assert client.get(f'/shifts/top?start=2026-01-02T16:00:00&limit={limit}').status_code == 422
