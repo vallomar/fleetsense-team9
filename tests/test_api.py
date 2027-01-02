@@ -208,3 +208,14 @@ def test_forecast_as_csv():
     plain = list(csv.DictReader(io.StringIO(client.get('/forecast/1/csv').text)))
     assert len(plain) == 168 and list(plain[0]) == ['timestamp', 'predicted_trips']
     assert client.get('/forecast/999999/csv').status_code == 404
+
+
+def test_one_zone_by_id():
+    jfk = client.get('/zones/132').json()
+    assert jfk['zone_id'] == 132 and jfk['borough'] == 'Queens' and 'JFK' in jfk['zone_name']
+    assert jfk['has_forecast'] and jfk['airport_arrivals']
+    listed = next(z for z in client.get('/zones').json()['zones'] if z['zone_id'] == 3)
+    one = client.get('/zones/3').json()
+    assert {k: one[k] for k in listed} == listed and one['airport_arrivals'] is False
+    assert client.get('/zones/999').status_code == 404
+    assert client.get('/zones/abc').status_code == 422

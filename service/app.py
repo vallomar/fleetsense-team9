@@ -126,6 +126,16 @@ def create_app(artifact_path=ARTIFACT):
             rows = [z for z in rows if out['query'].casefold() in z['zone_name'].casefold()]
         return out | {'zones': rows}
 
+    @app.get('/zones/{zone_id}')
+    def zone(zone_id: int):
+        """One taxi zone by id: its name and borough, and whether it is an airport zone with
+        scheduled arrivals in the forecast."""
+        row = next((z for z in data['zones'] if z['zone_id'] == zone_id), None)
+        if row is None:
+            raise HTTPException(404, 'unknown zone id')
+        return row | {'has_forecast': str(zone_id) in data['forecast'],
+                      'airport_arrivals': bool(data['arrivals'].get(str(zone_id)))}
+
     @app.get('/forecast/{zone_id}')
     def forecast(zone_id: int, hours: int | None = Query(None, ge=1, le=len(times))):
         """Hourly forecast for the whole horizon, or only its first `hours` hours (`?hours=24`)."""
