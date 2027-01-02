@@ -234,3 +234,11 @@ def test_daily_totals_and_busiest_hour():
         assert row['busiest_hour'].startswith(row['date'])
         assert row['busiest_hour_trips'] == max(h['predicted_trips'] for h in same_day)
     assert client.get('/forecast/999999/daily').status_code == 404
+
+
+def test_shifts_for_the_next_hours_only():
+    full = client.get('/forecast/132/shifts').json()['shifts']
+    body = client.get('/forecast/132/shifts?hours=24').json()
+    assert body['shifts'] == full[:6]
+    for hours in (0, 6, 170, 'day'):
+        assert client.get(f'/forecast/132/shifts?hours={hours}').status_code == 422, hours

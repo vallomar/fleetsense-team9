@@ -205,9 +205,14 @@ def create_app(artifact_path=ARTIFACT):
         return data['window_check']['error']
 
     @app.get('/forecast/{zone_id}/shifts')
-    def shifts(zone_id: int, level: float = Query(0.8, gt=0, lt=1)):
+    def shifts(zone_id: int, level: float = Query(0.8, gt=0, lt=1),
+               hours: int | None = Query(None, ge=4, le=len(times))):
+        """Four-hour shift totals with an interval, for the whole horizon or only its first `hours`
+        hours (`?hours=24` for the next six shifts), as /forecast/{zone_id}?hours= does for hours."""
         out = header(zone_id)
-        values = data['forecast'][str(zone_id)]
+        if hours is not None and hours % 4:
+            raise HTTPException(422, 'hours must be a whole number of four-hour shifts (4, 8, 12, ...)')
+        values = data['forecast'][str(zone_id)][:hours]
         rows = []
         for i in range(0, len(values), 4):
             point = sum(values[i:i + 4])
