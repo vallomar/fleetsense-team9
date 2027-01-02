@@ -110,6 +110,25 @@ def test_gives_up_after_the_last_try(tmp_path, monkeypatch):
     assert list(tmp_path.iterdir()) == []
 
 
+def test_too_many_requests_is_retried_after_the_wait_the_server_asks(tmp_path, monkeypatch):
+    calls, waits = [], []
+    monkeypatch.setattr(download_data.time, 'sleep', waits.append)
+    monkeypatch.setattr(download_data.requests, 'get', flaky(
+        [FakeResponse([], status=429, headers={'Retry-After': '12'}), FakeResponse([b'PAR1', b'PAR1'])], calls))
+    row = download_data.get({'url': 'https://example.test/f.parquet'}, raw=tmp_path)
+    assert len(calls) == 2 and row['bytes'] == 8
+    assert waits == [12]
+
+
+def test_retry_wait_caps_the_server_wait_and_falls_back_to_the_backoff():
+    def err(status, headers):
+        return requests.HTTPError(str(status), response=FakeResponse([], status=status, headers=headers))
+    assert download_data.retry_wait(err(503, {'Retry-After': '86400'}), 1) == download_data.MAX_RETRY_AFTER
+    # an HTTP date, or no header, uses the doubling backoff
+    assert download_data.retry_wait(err(429, {'Retry-After': 'Wed, 21 Oct 2026 07:28:00 GMT'}), 2) == download_data.BACKOFF * 2
+    assert download_data.retry_wait(requests.ConnectionError('dropped'), 3) == download_data.BACKOFF * 4
+
+
 def test_client_error_is_not_retried(tmp_path, monkeypatch):
     calls = []
     monkeypatch.setattr(download_data.requests, 'get', flaky([FakeResponse([], status=404)] * 3, calls))

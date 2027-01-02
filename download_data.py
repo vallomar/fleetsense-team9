@@ -3,17 +3,26 @@ import json, pathlib, requests, concurrent.futures, hashlib, time
 ROOT=pathlib.Path(__file__).parent
 RAW=ROOT/'data/raw'
 CHUNK=1<<20  # 1 MiB
-# A dropped connection or a 5xx from the CDN is usually gone on the next try;
-# a 4xx (wrong URL, file withdrawn) is not, so it fails at once.
+# A dropped connection, a 5xx from the CDN or a 429 (too many requests) is usually
+# gone on the next try; any other 4xx (wrong URL, file withdrawn) is not, so it fails at once.
 TRIES=3
 BACKOFF=5  # seconds; doubles after each failed try
+MAX_RETRY_AFTER=300  # seconds; a longer Retry-After is capped so a run never sleeps for hours
 
 def transient(err):
  # ChunkedEncodingError is the connection breaking in the middle of the body
  # (a short read); it is not a ConnectionError, so it used to fail at once.
  if isinstance(err,(requests.ConnectionError,requests.Timeout,requests.exceptions.ChunkedEncodingError)): return True
  resp=getattr(err,'response',None)
- return isinstance(err,requests.HTTPError) and resp is not None and resp.status_code>=500
+ return isinstance(err,requests.HTTPError) and resp is not None and (resp.status_code>=500 or resp.status_code==429)
+
+def retry_wait(err, attempt):
+ """Seconds to wait before the next try: the server's Retry-After when it gives a number of
+ seconds (as a 429 or 503 often does), capped at MAX_RETRY_AFTER, else the doubling backoff."""
+ resp=getattr(err,'response',None)
+ after=str((getattr(resp,'headers',None) or {}).get('Retry-After','')).strip()
+ if after.isdigit(): return min(int(after),MAX_RETRY_AFTER)
+ return BACKOFF*2**(attempt-1)
 
 def sha256_file(p):
  h=hashlib.sha256()
@@ -62,7 +71,7 @@ def get(item, raw=None):
    part.replace(p)
   except requests.RequestException as err:
    if attempt==TRIES or not transient(err): raise
-   wait=BACKOFF*2**(attempt-1)
+   wait=retry_wait(err,attempt)
    print(f'{name}: {err}; retrying in {wait}s ({attempt}/{TRIES})',flush=True)
    time.sleep(wait)
   finally:
