@@ -219,3 +219,18 @@ def test_one_zone_by_id():
     assert {k: one[k] for k in listed} == listed and one['airport_arrivals'] is False
     assert client.get('/zones/999').status_code == 404
     assert client.get('/zones/abc').status_code == 422
+
+
+def test_daily_totals_and_busiest_hour():
+    body = client.get('/forecast/132/daily').json()
+    rows = body['days']
+    assert body['zone_id'] == 132 and len(rows) == 7
+    assert [r['date'] for r in rows] == sorted({r['date'] for r in rows})
+    hourly = client.get('/forecast/132').json()['forecasts']
+    for row in rows:
+        same_day = [h for h in hourly if h['timestamp'].startswith(row['date'])]
+        assert row['hours'] == len(same_day) == 24
+        assert row['predicted_trips'] == pytest.approx(sum(h['predicted_trips'] for h in same_day), abs=0.05)
+        assert row['busiest_hour'].startswith(row['date'])
+        assert row['busiest_hour_trips'] == max(h['predicted_trips'] for h in same_day)
+    assert client.get('/forecast/999999/daily').status_code == 404

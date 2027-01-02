@@ -166,6 +166,22 @@ def create_app(artifact_path=ARTIFACT):
         return Response(text.getvalue(), media_type='text/csv', headers={
             'Content-Disposition': f'attachment; filename="forecast_zone_{zone_id}.csv"'})
 
+    @app.get('/forecast/{zone_id}/daily')
+    def daily(zone_id: int):
+        """One row per calendar day (New York time): the day's forecast total and its busiest hour,
+        to plan a week at a glance without adding up 168 hours."""
+        out = header(zone_id)
+        days = {}
+        for stamp, value in zip(times, data['forecast'][str(zone_id)]):
+            days.setdefault(stamp[:10], []).append((stamp, value))
+        rows = []
+        for day, hours in days.items():
+            # max keeps the first of equal values, so the earliest hour wins a tie.
+            peak = max(hours, key=lambda h: h[1])
+            rows.append({'date': day, 'hours': len(hours), 'predicted_trips': round(sum(v for _, v in hours), 2),
+                         'busiest_hour': peak[0], 'busiest_hour_trips': peak[1]})
+        return out | {'days': rows}
+
     @app.get('/forecast/{zone_id}/windows')
     def windows(zone_id: int):
         """Clinic-hours (06:00 to 22:00) and overnight totals for one zone over the seven days.
